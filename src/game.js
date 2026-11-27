@@ -992,8 +992,8 @@ function drawPlayer(barrel, base) {
 
 function drawChargeMeter(base) {
   const baseHeight = base.naturalHeight * SPRITE_SCALE;
-  const meterX = player.x - 8;
-  const meterY = player.y + baseHeight + 17;
+  const meterX = player.x + 18;
+  const meterY = player.y + baseHeight + 32;
   const meterWidth = 110;
   const meterHeight = 12;
 
