@@ -627,6 +627,7 @@ function handleUpgradeChoice(point) {
   if (selectedUpgradeIndex !== null && point.x >= confirmX && point.x <= confirmX + 230 &&
       point.y >= confirmY && point.y <= confirmY + 54) {
     upgradeChoices[selectedUpgradeIndex].apply();
+    nextProjectile = rollNextProjectile();
     pendingUpgradePicks = Math.max(0, pendingUpgradePicks - 1);
     if (pendingUpgradePicks > 0) {
       showUpgradeChoices();
@@ -764,7 +765,6 @@ function beginRun(isEndless) {
   resetRunState();
   endlessMode = isEndless;
   gameStarted = true;
-  nextProjectile = rollNextProjectile();
 }
 
 function handlePauseMenuClick(point) {
@@ -969,9 +969,7 @@ function drawPlayer(barrel, base) {
   ctx.translate(pivot.x, pivot.y);
   ctx.rotate(aimAngle);
   const compression = 1 - charge * 0.10;
-  ctx.translate(-barrelWidth * BARREL_PIVOT_X, 0);
   ctx.scale(compression, 1);
-  ctx.translate(barrelWidth * BARREL_PIVOT_X, 0);
   ctx.drawImage(
     barrel,
     -barrelWidth * BARREL_PIVOT_X,
