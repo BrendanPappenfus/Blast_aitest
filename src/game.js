@@ -4,7 +4,7 @@ const ctx = canvas.getContext("2d");
 const SPRITE_SCALE = 3;
 const player = {
   x: 90,
-  y: 370,
+  y: 325,
 };
 
 // The barrel's circular pivot collar is centered 42 px from its left edge
@@ -243,7 +243,8 @@ function fireProjectile(barrel, base, cannonball) {
 
   const specialType = nextProjectile.special;
   const projectileImage = nextProjectile.image;
-  rollNextProjectile();
+  // Consume the queued shot, then immediately prepare and store the next one.
+  nextProjectile = rollNextProjectile();
   const pivot = getCannonPivot(base);
   // Distance from the barrel pivot collar to the muzzle at the sprite's right edge.
   const muzzleDistance = barrel.naturalWidth * (1 - BARREL_PIVOT_X) * SPRITE_SCALE;
@@ -1013,21 +1014,17 @@ function drawChargeMeter(base) {
 
   // Preview of the special type queued for the next shot.
   const previewX = 18;
-  const previewY = meterY - 10;
-  const previewSize = 48;
+  const previewY = meterY - 18;
+  const previewSize = 64;
   ctx.fillStyle = "rgba(35, 43, 52, 0.9)";
   ctx.fillRect(previewX, previewY, previewSize, previewSize);
   ctx.strokeStyle = "#d9ad3c";
   ctx.lineWidth = 2;
   ctx.strokeRect(previewX, previewY, previewSize, previewSize);
   if (nextProjectile.image) {
-    const maxSpriteSize = 30;
-    const scale = Math.min(
-      maxSpriteSize / nextProjectile.image.naturalWidth,
-      maxSpriteSize / nextProjectile.image.naturalHeight
-    );
-    const w = nextProjectile.image.naturalWidth * scale;
-    const h = nextProjectile.image.naturalHeight * scale;
+    // Match the projectile's in-game pixel-art scale exactly (3x native size).
+    const w = nextProjectile.image.naturalWidth * SPRITE_SCALE;
+    const h = nextProjectile.image.naturalHeight * SPRITE_SCALE;
     ctx.drawImage(nextProjectile.image, previewX + (previewSize - w) / 2,
       previewY + (previewSize - h) / 2, w, h);
   }
