@@ -40,6 +40,9 @@ let scoreTowardUpgrade = 0;
 let gamePaused = false;
 let gameOver = false;
 let gameStarted = false;
+let endlessMode = false;
+let pauseMenuOpen = false;
+let upgradeScroll = 0;
 let upgradeChoices = [];
 let selectedUpgradeIndex = null;
 let pendingUpgradePicks = 0;
@@ -50,6 +53,8 @@ let splitShotLevel = 0;
 let bounceShotLevel = 0;
 let cannonballTier = 0;
 let cannonballSprites = [];
+let splitballSprites = [];
+let bouncyballSprites = [];
 let targets = [];
 let scorePopups = [];
 let nextTargetSpawn = 0;
@@ -77,6 +82,15 @@ const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_medium01.png",
   "public/assets/sprites/projectiles/cannonball_large01.png",
 ];
+const splitballPaths = [
+  "public/assets/sprites/projectiles/splitball_medium01.png",
+  "public/assets/sprites/projectiles/splitball_large01.png",
+];
+const bouncyballPaths = [
+  ["public/assets/sprites/projectiles/bouncyball_small01.png", "public/assets/sprites/projectiles/bouncyball_small02.png", "public/assets/sprites/projectiles/bouncyball_small03.png"],
+  ["public/assets/sprites/projectiles/bouncyball_medium01.png", "public/assets/sprites/projectiles/bouncyball_medium02.png", "public/assets/sprites/projectiles/bouncyball_medium03.png"],
+  ["public/assets/sprites/projectiles/bouncyball_large01.png", "public/assets/sprites/projectiles/bouncyball_large02.png", "public/assets/sprites/projectiles/bouncyball_large03.png"],
+];
 
 async function startGame() {
   try {
@@ -84,10 +98,17 @@ async function startGame() {
       loadSprite(barrelPath),
       loadSprite(basePath),
       ...cannonballPaths.map(loadSprite),
+      ...splitballPaths.map(loadSprite),
+      ...bouncyballPaths.flat().map(loadSprite),
       ...TARGETS.map((target) => loadSprite(target.path)),
     ]);
-    cannonballSprites = loadedSprites.slice(0, cannonballPaths.length);
-    const targetImages = loadedSprites.slice(cannonballPaths.length);
+    let spriteIndex = 0;
+    cannonballSprites = loadedSprites.slice(spriteIndex, spriteIndex += cannonballPaths.length);
+    splitballSprites = loadedSprites.slice(spriteIndex, spriteIndex += splitballPaths.length);
+    bouncyballSprites = bouncyballPaths.map((paths) =>
+      loadedSprites.slice(spriteIndex, spriteIndex += paths.length)
+    );
+    const targetImages = loadedSprites.slice(spriteIndex);
     const targetSprites = Object.fromEntries(
       TARGETS.map((target, index) => [target.type, targetImages[index]])
     );
@@ -103,10 +124,23 @@ async function startGame() {
       if (event.pointerType === "mouse" && event.button !== 0) return;
       const point = getCanvasPoint(event);
 
+      if (gameStarted && !gameOver && !gamePaused && !pauseMenuOpen &&
+          point.x >= canvas.width - 62 && point.y >= 65 && point.y <= 118) {
+        event.preventDefault();
+        openPauseMenu();
+        return;
+      }
       if (!gameStarted && !gameOver) {
         event.preventDefault();
-        if (point.x >= canvas.width / 2 - 125 && point.x <= canvas.width / 2 + 125 &&
-            point.y >= 330 && point.y <= 390) gameStarted = true;
+        if (point.y >= 320 && point.y <= 385) {
+          if (point.x >= 245 && point.x <= 465) beginRun(false);
+          else if (point.x >= 495 && point.x <= 715) beginRun(true);
+        }
+        return;
+      }
+      if (pauseMenuOpen) {
+        event.preventDefault();
+        handlePauseMenuClick(point);
         return;
       }
       if (gamePaused && !gameOver) {
@@ -153,6 +187,23 @@ async function startGame() {
       charge = 0;
     }
 
+    canvas.addEventListener("wheel", (event) => {
+      if (!pauseMenuOpen) return;
+      event.preventDefault();
+      upgradeScroll = Math.max(0, Math.min(
+        Math.max(0, getOwnedUpgrades().length * 34 - 150),
+        upgradeScroll + Math.sign(event.deltaY) * 42
+      ));
+    }, { passive: false });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && gameStarted && !gameOver) {
+        event.preventDefault();
+        if (pauseMenuOpen) pauseMenuOpen = false;
+        else openPauseMenu();
+      }
+    });
+
     canvas.addEventListener("pointerup", finishCharge);
     window.addEventListener("pointerup", finishCharge);
     canvas.addEventListener("pointercancel", cancelCharge);
@@ -188,6 +239,7 @@ function fireProjectile(barrel, base, cannonball) {
   const speed = MIN_PROJECTILE_SPEED +
     (MAX_PROJECTILE_SPEED - MIN_PROJECTILE_SPEED) * power;
 
+  const specialType = chooseProjectileSpecial(cannonballTier);
   const pivot = getCannonPivot(base);
   // Distance from the barrel pivot collar to the muzzle at the sprite's right edge.
   const muzzleDistance = barrel.naturalWidth * (1 - BARREL_PIVOT_X) * SPRITE_SCALE;
@@ -199,18 +251,36 @@ function fireProjectile(barrel, base, cannonball) {
     y: muzzleY,
     vx: Math.cos(aimAngle) * speed,
     vy: Math.sin(aimAngle) * speed,
-    image: cannonball,
+    image: chooseProjectileSprite(cannonballTier, specialType),
     tier: cannonballTier,
+    special: specialType,
   });
+}
+
+function chooseProjectileSpecial(tier) {
+  const split = tier > 0 && Math.random() < Math.min(1, splitShotLevel * 0.10);
+  const bounce = Math.random() < Math.min(1, bounceShotLevel * 0.10);
+  if (split) return "split";
+  if (bounce) return "bounce";
+  return "normal";
+}
+
+function chooseProjectileSprite(tier, special) {
+  if (special === "split" && tier > 0) return splitballSprites[tier - 1];
+  if (special === "bounce") {
+    const variants = bouncyballSprites[tier];
+    return variants[Math.floor(Math.random() * variants.length)];
+  }
+  return cannonballSprites[tier];
 }
 
 function gameLoop(time, barrel, base, targetSprites) {
   const deltaSeconds = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, 0.04) : 0;
   lastFrameTime = time;
 
-  if (gameStarted && !gamePaused && !gameOver) {
-    timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
-    if (timeRemaining <= 0) {
+  if (gameStarted && !gamePaused && !pauseMenuOpen && !gameOver) {
+    if (!endlessMode) timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
+    if (!endlessMode && timeRemaining <= 0) {
       gameOver = true;
       chargingSince = null;
       activePointerId = null;
@@ -257,6 +327,7 @@ function updateProjectiles(deltaSeconds) {
         });
         targets.splice(i, 1);
         handleProjectileHit(projectile, target);
+        if (projectile.special === "split") projectile.removeOnHit = true;
         break;
       }
     }
@@ -264,6 +335,7 @@ function updateProjectiles(deltaSeconds) {
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
+    if (p.removeOnHit) { projectiles.splice(i, 1); continue; }
     if (p.x < -50 || p.x > canvas.width + 50 || p.y > canvas.height + 50 || p.y < -100) {
       projectiles.splice(i, 1);
     }
@@ -271,27 +343,22 @@ function updateProjectiles(deltaSeconds) {
 }
 
 function handleProjectileHit(projectile, hitTarget) {
-  const splitChance = Math.min(1, splitShotLevel * 0.10);
-  if (projectile.tier > 0 && Math.random() < splitChance) {
+  if (projectile.special === "split" && projectile.tier > 0) {
     const childTier = projectile.tier - 1;
     const speed = Math.hypot(projectile.vx, projectile.vy) * 0.82;
     const angle = Math.atan2(projectile.vy, projectile.vx);
-    const spread = 0.24;
     for (const direction of [-1, 1]) {
-      const childAngle = angle + direction * spread;
+      const childAngle = angle + direction * 0.24;
       projectiles.push({
-        x: projectile.x,
-        y: projectile.y,
+        x: projectile.x, y: projectile.y,
         vx: Math.cos(childAngle) * speed,
         vy: Math.sin(childAngle) * speed,
         image: cannonballSprites[childTier],
         tier: childTier,
+        special: "normal",
       });
     }
-  }
-
-  const bounceChance = Math.min(1, bounceShotLevel * 0.10);
-  if (Math.random() < bounceChance) {
+  } else if (projectile.special === "bounce") {
     const nextTarget = targets
       .filter((target) => target !== hitTarget)
       .sort((a, b) =>
@@ -303,7 +370,7 @@ function handleProjectileHit(projectile, hitTarget) {
       const angle = Math.atan2(nextTarget.y - projectile.y, nextTarget.x - projectile.x);
       projectile.vx = Math.cos(angle) * speed;
       projectile.vy = Math.sin(angle) * speed;
-    }
+    } else projectile.removeOnHit = true;
   }
 }
 
@@ -410,8 +477,10 @@ function drawScene(barrel, base) {
   drawScore();
   drawScorePopups();
   drawTopProgressBar();
+  if (gameStarted && !gameOver) drawPauseButton();
   if (!gameStarted && !gameOver) drawStartScreen();
   if (gamePaused && !gameOver) drawUpgradeScreen();
+  if (pauseMenuOpen) drawPauseMenu();
   if (gameOver) drawGameOverScreen();
 }
 
@@ -453,7 +522,7 @@ function drawScore() {
   ctx.fillStyle = "#263238";
   ctx.font = "bold 17px sans-serif";
   ctx.textAlign = "right";
-  ctx.fillText(formatTime(timeRemaining), canvas.width - 22, 41);
+  ctx.fillText(endlessMode ? "ENDLESS" : formatTime(timeRemaining), canvas.width - 22, 41);
   ctx.restore();
 }
 
@@ -504,14 +573,14 @@ const UPGRADE_DEFINITIONS = [
   {
     id: "split-shot",
     title: "Split Shot",
-    description: "10% chance to split on impact into two smaller cannonballs. Chance stacks; small shots do not split.",
+    description: "10% chance for each fired shot to become a splitting cannonball. Stacks; small shots cannot split.",
     available: () => cannonballTier >= 1,
     apply: () => splitShotLevel++,
   },
   {
     id: "bounce-shot",
     title: "Bounce Shot",
-    description: "10% chance to redirect toward the nearest other target after a hit. Chance stacks.",
+    description: "10% chance for each fired shot to become a bounce ball. Stacks.",
     available: () => true,
     apply: () => bounceShotLevel++,
   },
@@ -656,6 +725,105 @@ function wrapCanvasText(text, centerX, startY, maxWidth, lineHeight) {
   if (line) ctx.fillText(line, centerX, y);
 }
 
+function getOwnedUpgrades() {
+  return [
+    ["Faster Charge", chargeUpgradeLevel],
+    ["More Targets", targetSpawnUpgradeLevel],
+    ["Bigger Cannonballs", cannonballTier],
+    ["Rarer Targets", rareTargetUpgradeLevel],
+    ["Split Shot", splitShotLevel],
+    ["Bounce Shot", bounceShotLevel],
+  ].filter((entry) => entry[1] > 0);
+}
+
+function openPauseMenu() {
+  chargingSince = null;
+  activePointerId = null;
+  charge = 0;
+  pauseMenuOpen = true;
+  upgradeScroll = 0;
+}
+
+function beginRun(isEndless) {
+  resetRunState();
+  endlessMode = isEndless;
+  gameStarted = true;
+}
+
+function handlePauseMenuClick(point) {
+  if (point.x < 320 || point.x > 640) return;
+  if (point.y >= 150 && point.y <= 194) {
+    pauseMenuOpen = false;
+  } else if (point.y >= 202 && point.y <= 246) {
+    pauseMenuOpen = false;
+    beginRun(endlessMode);
+  } else if (point.y >= 254 && point.y <= 298) {
+    resetRunState();
+    gameStarted = false;
+    endlessMode = false;
+  }
+}
+
+function drawPauseButton() {
+  ctx.save();
+  ctx.fillStyle = "rgba(35, 43, 52, 0.88)";
+  ctx.fillRect(canvas.width - 54, 70, 38, 38);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(canvas.width - 54, 70, 38, 38);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(canvas.width - 43, 80, 6, 18);
+  ctx.fillRect(canvas.width - 32, 80, 6, 18);
+  ctx.restore();
+}
+
+function drawPauseMenu() {
+  ctx.save();
+  ctx.fillStyle = "rgba(12, 18, 28, 0.88)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText("PAUSED", 480, 76);
+  const buttons = [
+    { y: 150, label: "RESUME" },
+    { y: 202, label: "QUICK RESTART" },
+    { y: 254, label: "TITLE SCREEN" },
+  ];
+  for (const button of buttons) {
+    ctx.fillStyle = "#f3f5f7";
+    ctx.fillRect(320, button.y, 320, 44);
+    ctx.strokeStyle = "#d9ad3c";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(320, button.y, 320, 44);
+    ctx.fillStyle = "#263238";
+    ctx.font = "bold 17px sans-serif";
+    ctx.fillText(button.label, 480, button.y + 23);
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 19px sans-serif";
+  ctx.fillText("YOUR UPGRADES", 480, 330);
+  const owned = getOwnedUpgrades();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(310, 350, 340, 160);
+  ctx.clip();
+  ctx.textAlign = "left";
+  ctx.font = "16px sans-serif";
+  if (!owned.length) ctx.fillText("No upgrades yet", 330, 378);
+  else owned.forEach((upgrade, index) =>
+    ctx.fillText(`${upgrade[0]}  x${upgrade[1]}`, 330, 374 + index * 34 - upgradeScroll)
+  );
+  ctx.restore();
+  if (owned.length > 4) {
+    ctx.fillStyle = "#d8dee8";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("Scroll to view all upgrades", 480, 520);
+  }
+  ctx.restore();
+}
+
 function drawStartScreen() {
   ctx.save();
   ctx.fillStyle = "rgba(15, 20, 30, 0.78)";
@@ -666,16 +834,24 @@ function drawStartScreen() {
   ctx.font = "bold 38px sans-serif";
   ctx.fillText("READY, AIM, FIRE!", canvas.width / 2, 220);
   ctx.font = "18px sans-serif";
-  ctx.fillText("You have 120 seconds. Score as many points as you can!",
-    canvas.width / 2, 270);
+  ctx.fillText("Choose your game mode", canvas.width / 2, 270);
   ctx.fillStyle = "#238653";
-  ctx.fillRect(canvas.width / 2 - 125, 330, 250, 60);
+  ctx.fillRect(245, 320, 220, 65);
+  ctx.fillStyle = "#2876a8";
+  ctx.fillRect(495, 320, 220, 65);
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
-  ctx.strokeRect(canvas.width / 2 - 125, 330, 250, 60);
+  ctx.strokeRect(245, 320, 220, 65);
+  ctx.strokeRect(495, 320, 220, 65);
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 21px sans-serif";
-  ctx.fillText("START GAME", canvas.width / 2, 360);
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("NORMAL", 355, 345);
+  ctx.font = "13px sans-serif";
+  ctx.fillText("120-second round", 355, 368);
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("ENDLESS", 605, 345);
+  ctx.font = "13px sans-serif";
+  ctx.fillText("No time limit", 605, 368);
   ctx.restore();
 }
 
@@ -696,10 +872,16 @@ function drawGameOverScreen() {
 }
 
 function restartRun() {
+  resetRunState();
+  gameStarted = true;
+}
+
+function resetRunState() {
   score = 0;
   timeRemaining = ROUND_DURATION_SECONDS;
   scoreTowardUpgrade = 0;
   gamePaused = false;
+  pauseMenuOpen = false;
   gameOver = false;
   upgradeChoices = [];
   pendingUpgradePicks = 0;
@@ -709,7 +891,6 @@ function restartRun() {
   splitShotLevel = 0;
   bounceShotLevel = 0;
   cannonballTier = 0;
-  gameStarted = false;
   selectedUpgradeIndex = null;
   targets = [];
   projectiles.length = 0;
