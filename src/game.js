@@ -55,6 +55,7 @@ let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
 let bouncyballSprites = [];
+let nextProjectile = { special: "normal", image: null };
 let targets = [];
 let scorePopups = [];
 let nextTargetSpawn = 0;
@@ -114,6 +115,7 @@ async function startGame() {
     );
 
     canvas.addEventListener("pointermove", (event) => {
+      if (!gameStarted || gamePaused || pauseMenuOpen || gameOver) return;
       const pointer = getCanvasPoint(event);
       const pivot = getCannonPivot(base);
       aimAngle = Math.atan2(pointer.y - pivot.y, pointer.x - pivot.x);
@@ -191,8 +193,8 @@ async function startGame() {
       if (!pauseMenuOpen) return;
       event.preventDefault();
       upgradeScroll = Math.max(0, Math.min(
-        Math.max(0, getOwnedUpgrades().length * 34 - 150),
-        upgradeScroll + Math.sign(event.deltaY) * 42
+        Math.max(0, getOwnedUpgrades().length * 43 - 320),
+        upgradeScroll + Math.sign(event.deltaY) * 55
       ));
     }, { passive: false });
 
@@ -239,7 +241,9 @@ function fireProjectile(barrel, base, cannonball) {
   const speed = MIN_PROJECTILE_SPEED +
     (MAX_PROJECTILE_SPEED - MIN_PROJECTILE_SPEED) * power;
 
-  const specialType = chooseProjectileSpecial(cannonballTier);
+  const specialType = nextProjectile.special;
+  const projectileImage = nextProjectile.image;
+  rollNextProjectile();
   const pivot = getCannonPivot(base);
   // Distance from the barrel pivot collar to the muzzle at the sprite's right edge.
   const muzzleDistance = barrel.naturalWidth * (1 - BARREL_PIVOT_X) * SPRITE_SCALE;
@@ -251,7 +255,7 @@ function fireProjectile(barrel, base, cannonball) {
     y: muzzleY,
     vx: Math.cos(aimAngle) * speed,
     vy: Math.sin(aimAngle) * speed,
-    image: chooseProjectileSprite(cannonballTier, specialType),
+    image: projectileImage,
     tier: cannonballTier,
     special: specialType,
   });
@@ -272,6 +276,11 @@ function chooseProjectileSprite(tier, special) {
     return variants[Math.floor(Math.random() * variants.length)];
   }
   return cannonballSprites[tier];
+}
+
+function rollNextProjectile(tier = cannonballTier) {
+  const special = chooseProjectileSpecial(tier);
+  return { special, image: chooseProjectileSprite(tier, special) };
 }
 
 function gameLoop(time, barrel, base, targetSprites) {
@@ -349,13 +358,14 @@ function handleProjectileHit(projectile, hitTarget) {
     const angle = Math.atan2(projectile.vy, projectile.vx);
     for (const direction of [-1, 1]) {
       const childAngle = angle + direction * 0.24;
+      const special = chooseProjectileSpecial(childTier);
       projectiles.push({
         x: projectile.x, y: projectile.y,
         vx: Math.cos(childAngle) * speed,
         vy: Math.sin(childAngle) * speed,
-        image: cannonballSprites[childTier],
+        image: chooseProjectileSprite(childTier, special),
         tier: childTier,
-        special: "normal",
+        special,
       });
     }
   } else if (projectile.special === "bounce") {
@@ -370,7 +380,9 @@ function handleProjectileHit(projectile, hitTarget) {
       const angle = Math.atan2(nextTarget.y - projectile.y, nextTarget.x - projectile.x);
       projectile.vx = Math.cos(angle) * speed;
       projectile.vy = Math.sin(angle) * speed;
-    } else projectile.removeOnHit = true;
+    }
+    // With no other target available, keep the current velocity and let gravity
+    // carry the ball naturally off-screen.
   }
 }
 
@@ -463,13 +475,17 @@ function drawScene(barrel, base) {
     // native width-to-height ratio rather than forcing it into a square.
     const drawWidth = projectile.image.naturalWidth * SPRITE_SCALE;
     const drawHeight = projectile.image.naturalHeight * SPRITE_SCALE;
+    ctx.save();
+    ctx.translate(projectile.x, projectile.y);
+    ctx.rotate(Math.atan2(projectile.vy, projectile.vx));
     ctx.drawImage(
       projectile.image,
-      projectile.x - drawWidth / 2,
-      projectile.y - drawHeight / 2,
+      -drawWidth / 2,
+      -drawHeight / 2,
       drawWidth,
       drawHeight,
     );
+    ctx.restore();
   }
 
   drawPlayer(barrel, base);
@@ -748,19 +764,21 @@ function beginRun(isEndless) {
   resetRunState();
   endlessMode = isEndless;
   gameStarted = true;
+  nextProjectile = rollNextProjectile();
 }
 
 function handlePauseMenuClick(point) {
-  if (point.x < 320 || point.x > 640) return;
-  if (point.y >= 150 && point.y <= 194) {
-    pauseMenuOpen = false;
-  } else if (point.y >= 202 && point.y <= 246) {
-    pauseMenuOpen = false;
-    beginRun(endlessMode);
-  } else if (point.y >= 254 && point.y <= 298) {
-    resetRunState();
-    gameStarted = false;
-    endlessMode = false;
+  if (point.x >= 560 && point.x <= 860) {
+    if (point.y >= 150 && point.y <= 200) {
+      pauseMenuOpen = false;
+    } else if (point.y >= 210 && point.y <= 260) {
+      pauseMenuOpen = false;
+      beginRun(endlessMode);
+    } else if (point.y >= 270 && point.y <= 320) {
+      resetRunState();
+      gameStarted = false;
+      endlessMode = false;
+    }
   }
 }
 
@@ -785,41 +803,61 @@ function drawPauseMenu() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold 34px sans-serif";
-  ctx.fillText("PAUSED", 480, 76);
+  ctx.fillText("PAUSED", canvas.width / 2, 66);
+
   const buttons = [
     { y: 150, label: "RESUME" },
-    { y: 202, label: "QUICK RESTART" },
-    { y: 254, label: "TITLE SCREEN" },
+    { y: 210, label: "QUICK RESTART" },
+    { y: 270, label: "TITLE SCREEN" },
   ];
   for (const button of buttons) {
     ctx.fillStyle = "#f3f5f7";
-    ctx.fillRect(320, button.y, 320, 44);
+    ctx.fillRect(560, button.y, 300, 50);
     ctx.strokeStyle = "#d9ad3c";
     ctx.lineWidth = 2;
-    ctx.strokeRect(320, button.y, 320, 44);
+    ctx.strokeRect(560, button.y, 300, 50);
     ctx.fillStyle = "#263238";
-    ctx.font = "bold 17px sans-serif";
-    ctx.fillText(button.label, 480, button.y + 23);
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText(button.label, 710, button.y + 26);
   }
+
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 19px sans-serif";
-  ctx.fillText("YOUR UPGRADES", 480, 330);
+  ctx.font = "bold 21px sans-serif";
+  ctx.fillText("YOUR UPGRADES", 285, 125);
   const owned = getOwnedUpgrades();
+  ctx.fillStyle = "rgba(245, 247, 250, 0.98)";
+  ctx.fillRect(65, 155, 440, 355);
+  ctx.strokeStyle = "#d9ad3c";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(65, 155, 440, 355);
+
   ctx.save();
   ctx.beginPath();
-  ctx.rect(310, 350, 340, 160);
+  ctx.rect(82, 172, 406, 320);
   ctx.clip();
   ctx.textAlign = "left";
-  ctx.font = "16px sans-serif";
-  if (!owned.length) ctx.fillText("No upgrades yet", 330, 378);
-  else owned.forEach((upgrade, index) =>
-    ctx.fillText(`${upgrade[0]}  x${upgrade[1]}`, 330, 374 + index * 34 - upgradeScroll)
-  );
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#263238";
+  ctx.font = "18px sans-serif";
+  if (!owned.length) {
+    ctx.fillText("No upgrades yet", 100, 202);
+  } else {
+    owned.forEach((upgrade, index) => {
+      const y = 194 + index * 43 - upgradeScroll;
+      ctx.fillText(upgrade[0], 100, y);
+      ctx.textAlign = "right";
+      ctx.font = "bold 17px sans-serif";
+      ctx.fillText(`x${upgrade[1]}`, 465, y);
+      ctx.textAlign = "left";
+      ctx.font = "18px sans-serif";
+    });
+  }
   ctx.restore();
-  if (owned.length > 4) {
+
+  if (owned.length > 7) {
     ctx.fillStyle = "#d8dee8";
     ctx.font = "12px sans-serif";
-    ctx.fillText("Scroll to view all upgrades", 480, 520);
+    ctx.fillText("Scroll to view all upgrades", 285, 530);
   }
   ctx.restore();
 }
@@ -899,6 +937,7 @@ function resetRunState() {
   chargingSince = null;
   activePointerId = null;
   charge = 0;
+  nextProjectile = rollNextProjectile();
 }
 
 function drawScorePopups() {
@@ -929,6 +968,10 @@ function drawPlayer(barrel, base) {
   ctx.save();
   ctx.translate(pivot.x, pivot.y);
   ctx.rotate(aimAngle);
+  const compression = 1 - charge * 0.10;
+  ctx.translate(-barrelWidth * BARREL_PIVOT_X, 0);
+  ctx.scale(compression, 1);
+  ctx.translate(barrelWidth * BARREL_PIVOT_X, 0);
   ctx.drawImage(
     barrel,
     -barrelWidth * BARREL_PIVOT_X,
@@ -969,6 +1012,31 @@ function drawChargeMeter(base) {
   ctx.font = "10px sans-serif";
   ctx.textAlign = "left";
   ctx.fillText("POWER", meterX, meterY + 27);
+
+  // Preview of the special type queued for the next shot.
+  const previewX = 18;
+  const previewY = meterY - 10;
+  const previewSize = 48;
+  ctx.fillStyle = "rgba(35, 43, 52, 0.9)";
+  ctx.fillRect(previewX, previewY, previewSize, previewSize);
+  ctx.strokeStyle = "#d9ad3c";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(previewX, previewY, previewSize, previewSize);
+  if (nextProjectile.image) {
+    const maxSpriteSize = 30;
+    const scale = Math.min(
+      maxSpriteSize / nextProjectile.image.naturalWidth,
+      maxSpriteSize / nextProjectile.image.naturalHeight
+    );
+    const w = nextProjectile.image.naturalWidth * scale;
+    const h = nextProjectile.image.naturalHeight * scale;
+    ctx.drawImage(nextProjectile.image, previewX + (previewSize - w) / 2,
+      previewY + (previewSize - h) / 2, w, h);
+  }
+  ctx.fillStyle = "#263238";
+  ctx.font = "bold 9px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("NEXT", previewX + previewSize / 2, previewY + previewSize + 10);
 }
 
 startGame();
