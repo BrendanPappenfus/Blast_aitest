@@ -1025,7 +1025,8 @@ function drawTrajectoryGuides(barrel, base) {
       Math.sin(aimAngle) * scopeHeight;
     const originY = pivot.y + Math.sin(aimAngle) * scopeForward +
       Math.cos(aimAngle) * scopeHeight;
-    drawTrajectoryArc(originX, originY, aimAngle, speed, 1.65, "#ff2525", 1.7, 0.98);
+    const laserDuration = 0.12 + 1.53 * Math.max(0, Math.min(charge, 1));
+    drawTrajectoryArc(originX, originY, aimAngle, speed, laserDuration, "#ff2525", 1.7, 0.98);
   }
 }
 
@@ -1049,10 +1050,11 @@ function drawPlayer(barrel, base) {
     barrelWidth,
     barrelHeight,
   );
-  if (chargingSince !== null && laserSightOwned && laserSightSprite) {
+  if (laserSightOwned && laserSightSprite) {
     const scopeWidth = laserSightSprite.naturalWidth * SPRITE_SCALE;
     const scopeHeight = laserSightSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(laserSightSprite, -34, -61, scopeWidth, scopeHeight);
+    // Lower the scope slightly so it sits flush against the barrel.
+    ctx.drawImage(laserSightSprite, -34, -56, scopeWidth, scopeHeight);
   }
   ctx.restore();
 
