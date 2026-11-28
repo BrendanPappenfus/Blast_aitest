@@ -72,6 +72,8 @@ const projectiles = [];
 const shrapnelPieces = [];
 const smokeParticles = [];
 const explosionEffects = [];
+const emberParticles = [];
+const smokeStreaks = [];
 let bombSprites = [];
 let fuseSprite = null;
 let emberSheet = null;
@@ -359,6 +361,8 @@ function gameLoop(time, barrel, base, targetSprites) {
 
 function updateProjectiles(deltaSeconds) {
   updateSmokeParticles(deltaSeconds);
+  updateEmberParticles(deltaSeconds);
+  updateSmokeStreaks(deltaSeconds);
   updateExplosionEffects(deltaSeconds);
   updateShrapnel(deltaSeconds);
   for (const projectile of projectiles) {
@@ -493,6 +497,12 @@ function spawnSmoke(x,y,vx,vy,kind="trail") {
   smokeParticles.push({x,y,vx,vy,age:0,lifetime:kind==="barrel"?0.7:kind==="explosion"?0.85:0.48,frame:Math.floor(Math.random()*10),size:kind==="explosion"?0.8+Math.random()*0.9:0.55+Math.random()*0.55,kind});
 }
 
+function updateEmberParticles(dt) {
+  for(let i=emberParticles.length-1;i>=0;i--){const p=emberParticles[i];p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=18*dt;if(p.age>=p.lifetime)emberParticles.splice(i,1);}
+}
+function updateSmokeStreaks(dt) {
+  for(let i=smokeStreaks.length-1;i>=0;i--){const p=smokeStreaks[i];p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.age>=p.lifetime)smokeStreaks.splice(i,1);}
+}
 function updateSmokeParticles(dt) {
   for(let i=smokeParticles.length-1;i>=0;i--){const p=smokeParticles[i];p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(0.28,dt);p.vy*=Math.pow(0.32,dt);if(p.age>=p.lifetime)smokeParticles.splice(i,1);}
 }
@@ -502,7 +512,7 @@ function updateExplosionEffects(dt) {
 }
 
 function updateShrapnel(dt) {
-  for(let i=shrapnelPieces.length-1;i>=0;i--){const p=shrapnelPieces[i],px=p.x,py=p.y;p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt+0.5*GRAVITY*0.32*dt*dt;p.vy+=GRAVITY*0.32*dt;p.rotation+=p.spin*dt;if(Math.random()<dt*22)spawnSmoke(p.x,p.y,(Math.random()-0.5)*12,(Math.random()-0.5)*12,"trail");let hit=false;for(let j=targets.length-1;j>=0;j--){const t=targets[j];if(segmentHitsCircle(px,py,p.x,p.y,t.x,t.y,t.radius+5)){awardPoints(t.points);scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});targets.splice(j,1);hit=true;break;}}if(hit||p.age>=p.lifetime||p.x < -40||p.x>canvas.width+40||p.y>canvas.height+40)shrapnelPieces.splice(i,1);}
+  for(let i=shrapnelPieces.length-1;i>=0;i--){const p=shrapnelPieces[i],px=p.x,py=p.y;p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt+0.5*GRAVITY*0.32*dt*dt;p.vy+=GRAVITY*0.32*dt;p.rotation+=p.spin*dt;if(Math.random()<dt*22)smokeStreaks.push({x:p.x,y:p.y,vx:-p.vx*0.025+(Math.random()-0.5)*8,vy:-p.vy*0.025+(Math.random()-0.5)*8,age:0,lifetime:0.32+Math.random()*0.18,length:5+Math.random()*7});let hit=false;for(let j=targets.length-1;j>=0;j--){const t=targets[j];if(segmentHitsCircle(px,py,p.x,p.y,t.x,t.y,t.radius+5)){awardPoints(t.points);scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});targets.splice(j,1);hit=true;break;}}if(hit||p.age>=p.lifetime||p.x < -40||p.x>canvas.width+40||p.y>canvas.height+40)shrapnelPieces.splice(i,1);}
 }
 
 function segmentHitsCircle(x1, y1, x2, y2, cx, cy, radius) {
@@ -616,7 +626,8 @@ function drawScene(barrel, base) {
       ctx.filter="none";
       ctx.drawImage(fuseSprite,-drawWidth*0.38,drawHeight*0.12,fw,fh);
       const ex=-drawWidth*0.38+fw*0.9,ey=drawHeight*0.12-fh*0.15;
-      if(emberSheet){ctx.drawImage(emberSheet,0,0,3,3,ex-4,ey-4,9,9);}
+      if(emberSheet){ctx.drawImage(emberSheet,0,0,3,4,ex-4,ey-4,12,16);}
+      if(Math.random()<0.9)emberParticles.push({x:projectile.x+Math.cos(angle)*ex-Math.sin(angle)*ey,y:projectile.y+Math.sin(angle)*ex+Math.cos(angle)*ey,vx:(Math.random()-0.5)*22-Math.cos(angle)*18,vy:(Math.random()-0.5)*22-Math.sin(angle)*18,age:0,lifetime:0.2+Math.random()*0.15});
       ctx.fillStyle="#ffb52e";ctx.globalAlpha=0.8;ctx.beginPath();ctx.arc(ex,ey,2+Math.random()*1.5,0,Math.PI*2);ctx.fill();
       if(Math.random()<0.8)spawnSmoke(projectile.x+Math.cos(angle)*ex-Math.sin(angle)*ey,projectile.y+Math.sin(angle)*ex+Math.cos(angle)*ey,(Math.random()-0.5)*18,-12-Math.random()*16,"trail");
     }
@@ -639,6 +650,8 @@ function drawScene(barrel, base) {
 function drawSmokeParticles() {
   if(!smokeSheet)return;
   for(const p of smokeParticles){const fw=16,fh=16,col=p.frame%5,row=Math.floor(p.frame/5),progress=p.age/p.lifetime,size=fw*SPRITE_SCALE*p.size*(0.8+progress*0.4);ctx.save();ctx.globalAlpha=(1-progress)*0.55;ctx.drawImage(smokeSheet,col*fw,row*fh,fw,fh,p.x-size/2,p.y-size/2,size,size);ctx.restore();}
+  for(const p of smokeStreaks){const fade=1-p.age/p.lifetime;ctx.save();ctx.globalAlpha=fade*0.72;ctx.strokeStyle="#171717";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*0.04-p.length,p.y-p.vy*0.04);ctx.stroke();ctx.restore();}
+  if(emberSheet)for(const p of emberParticles){const fade=1-p.age/p.lifetime;ctx.save();ctx.globalAlpha=fade;ctx.drawImage(emberSheet,0,7,3,3,p.x-3,p.y-3,6,6);ctx.restore();}
 }
 function drawShrapnel() {
   if(!shrapnelSheet)return;
@@ -1123,6 +1136,11 @@ function resetRunState() {
   selectedUpgradeIndex = null;
   targets = [];
   projectiles.length = 0;
+  shrapnelPieces.length = 0;
+  smokeParticles.length = 0;
+  explosionEffects.length = 0;
+  emberParticles.length = 0;
+  smokeStreaks.length = 0;
   scorePopups = [];
   nextTargetSpawn = 0;
   chargingSince = null;
