@@ -1018,23 +1018,17 @@ function drawTrajectoryGuides(barrel, base) {
   const muzzleY = pivot.y + Math.sin(aimAngle) * muzzleDistance;
   const speed = getCurrentShotSpeed();
 
-  // Both guides are visible only while the player is actively charging a shot.
+  // Aiming guides are visible only while the player is charging.
   if (chargingSince === null) return;
 
-  // Keep the built-in guide deliberately short—about one sixth of its prior length.
-  drawTrajectoryArc(muzzleX, muzzleY, aimAngle, speed, 0.08, "#263238", 2, 0.92);
-
-  if (laserSightOwned && laserSightSprite) {
-    // The scope sits above the barrel, so this guide intentionally starts
-    // higher than the actual muzzle and can differ slightly from the shot.
-    const scopeForward = 38;
-    const scopeHeight = -45;
-    const originX = pivot.x + Math.cos(aimAngle) * scopeForward -
-      Math.sin(aimAngle) * scopeHeight;
-    const originY = pivot.y + Math.sin(aimAngle) * scopeForward +
-      Math.cos(aimAngle) * scopeHeight;
-    const laserDuration = 0.12 + 1.53 * Math.max(0, Math.min(charge, 1));
-    drawTrajectoryArc(originX, originY, aimAngle, speed, laserDuration, "#ff2525", 1.7, 0.98);
+  if (laserSightOwned) {
+    // Laser Sight replaces the standard guide and shares its exact muzzle origin.
+    // Its longer range is balanced by being shorter than the previous laser.
+    const laserDuration = 1.05 * Math.max(0.08, Math.min(charge, 1));
+    drawTrajectoryArc(muzzleX, muzzleY, aimAngle, speed, laserDuration, "#ff2525", 1.7, 0.98);
+  } else {
+    // Standard short guide, with a softer starting opacity.
+    drawTrajectoryArc(muzzleX, muzzleY, aimAngle, speed, 0.08, "#263238", 2, 0.75);
   }
 }
 
