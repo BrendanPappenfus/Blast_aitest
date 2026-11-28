@@ -51,6 +51,8 @@ let targetSpawnUpgradeLevel = 0;
 let rareTargetUpgradeLevel = 0;
 let splitShotLevel = 0;
 let bounceShotLevel = 0;
+let laserSightOwned = false;
+let laserSightSprite = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
@@ -78,6 +80,7 @@ function loadSprite(path) {
 
 const barrelPath = "public/assets/sprites/cannon/cannon_barrel01.png";
 const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
+const laserSightPath = "public/assets/sprites/cannon/upgrades/laser-sight_scope01.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -95,14 +98,16 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
+      loadSprite(laserSightPath),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
       ...bouncyballPaths.flat().map(loadSprite),
       ...TARGETS.map((target) => loadSprite(target.path)),
     ]);
+    laserSightSprite = laserSight;
     let spriteIndex = 0;
     cannonballSprites = loadedSprites.slice(spriteIndex, spriteIndex += cannonballPaths.length);
     splitballSprites = loadedSprites.slice(spriteIndex, spriteIndex += splitballPaths.length);
@@ -490,6 +495,7 @@ function drawScene(barrel, base) {
   }
 
   drawPlayer(barrel, base);
+  drawTrajectoryGuides(barrel, base);
   drawChargeMeter(base);
   drawScore();
   drawScorePopups();
@@ -601,6 +607,13 @@ const UPGRADE_DEFINITIONS = [
     available: () => true,
     apply: () => bounceShotLevel++,
   },
+  {
+    id: "laser-sight",
+    title: "Laser Sight",
+    description: "Attach a laser sight that shows a long-range shot trajectory. One-time upgrade.",
+    available: () => !laserSightOwned,
+    apply: () => { laserSightOwned = true; },
+  },
 ];
 
 function showUpgradeChoices() {
@@ -628,7 +641,6 @@ function handleUpgradeChoice(point) {
   if (selectedUpgradeIndex !== null && point.x >= confirmX && point.x <= confirmX + 230 &&
       point.y >= confirmY && point.y <= confirmY + 54) {
     upgradeChoices[selectedUpgradeIndex].apply();
-    nextProjectile = rollNextProjectile();
     pendingUpgradePicks = Math.max(0, pendingUpgradePicks - 1);
     if (pendingUpgradePicks > 0) {
       showUpgradeChoices();
@@ -751,6 +763,7 @@ function getOwnedUpgrades() {
     ["Rarer Targets", rareTargetUpgradeLevel],
     ["Split Shot", splitShotLevel],
     ["Bounce Shot", bounceShotLevel],
+    ["Laser Sight", laserSightOwned ? 1 : 0],
   ].filter((entry) => entry[1] > 0);
 }
 
@@ -929,6 +942,7 @@ function resetRunState() {
   rareTargetUpgradeLevel = 0;
   splitShotLevel = 0;
   bounceShotLevel = 0;
+  laserSightOwned = false;
   cannonballTier = 0;
   selectedUpgradeIndex = null;
   targets = [];
@@ -958,6 +972,52 @@ function drawScorePopups() {
   }
 }
 
+function getCurrentShotSpeed() {
+  const power = chargingSince === null ? 0 : Math.max(0, Math.min(charge, 1));
+  return MIN_PROJECTILE_SPEED + (MAX_PROJECTILE_SPEED - MIN_PROJECTILE_SPEED) * power;
+}
+
+function drawTrajectoryArc(startX, startY, angle, speed, duration, color, lineWidth, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  const step = 0.045;
+  for (let t = 0; t <= duration + 0.0001; t += step) {
+    const x = startX + Math.cos(angle) * speed * t;
+    const y = startY + Math.sin(angle) * speed * t + 0.5 * GRAVITY * t * t;
+    if (t === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTrajectoryGuides(barrel, base) {
+  const pivot = getCannonPivot(base);
+  const muzzleDistance = barrel.naturalWidth * (1 - BARREL_PIVOT_X) * SPRITE_SCALE;
+  const muzzleX = pivot.x + Math.cos(aimAngle) * muzzleDistance;
+  const muzzleY = pivot.y + Math.sin(aimAngle) * muzzleDistance;
+  const speed = getCurrentShotSpeed();
+
+  // Short, subtle preview: enough to suggest the arc without replacing aiming.
+  drawTrajectoryArc(muzzleX, muzzleY, aimAngle, speed, 0.48, "#263238", 2, 0.55);
+
+  if (laserSightOwned && laserSightSprite) {
+    // The scope sits above the barrel, so this guide intentionally starts
+    // higher than the actual muzzle and can differ slightly from the shot.
+    const scopeForward = 38;
+    const scopeHeight = -45;
+    const originX = pivot.x + Math.cos(aimAngle) * scopeForward -
+      Math.sin(aimAngle) * scopeHeight;
+    const originY = pivot.y + Math.sin(aimAngle) * scopeForward +
+      Math.cos(aimAngle) * scopeHeight;
+    drawTrajectoryArc(originX, originY, aimAngle, speed, 1.65, "#ff2525", 1.5, 0.9);
+  }
+}
+
 function drawPlayer(barrel, base) {
   const barrelWidth = barrel.naturalWidth * SPRITE_SCALE;
   const barrelHeight = barrel.naturalHeight * SPRITE_SCALE;
@@ -971,6 +1031,11 @@ function drawPlayer(barrel, base) {
   ctx.rotate(aimAngle);
   const compression = 1 - charge * 0.10;
   ctx.scale(compression, 1);
+  if (laserSightOwned && laserSightSprite) {
+    const scopeWidth = laserSightSprite.naturalWidth * SPRITE_SCALE;
+    const scopeHeight = laserSightSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(laserSightSprite, -34, -61, scopeWidth, scopeHeight);
+  }
   ctx.drawImage(
     barrel,
     -barrelWidth * BARREL_PIVOT_X,
