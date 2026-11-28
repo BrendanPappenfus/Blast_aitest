@@ -331,7 +331,7 @@ function updateProjectiles(deltaSeconds) {
     projectile.vy += GRAVITY * deltaSeconds;
 
     // Check the whole movement segment so fast cannonballs do not skip targets.
-    if (projectile.canHitTargets !== false) for (let i = targets.length - 1; i >= 0; i--) {
+    for (let i = targets.length - 1; i >= 0; i--) {
       const target = targets[i];
       if (segmentHitsCircle(
         previousX, previousY, projectile.x, projectile.y,
@@ -356,7 +356,9 @@ function updateProjectiles(deltaSeconds) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.removeOnHit) { projectiles.splice(i, 1); continue; }
-    if (p.x < -50 || p.x > canvas.width + 50 || p.y > canvas.height + 50 || p.y < -100) {
+    // Keep projectiles that travel above the top edge so gravity can bring
+    // them back into play; still remove shots that leave any other boundary.
+    if (p.x < -50 || p.x > canvas.width + 50 || p.y > canvas.height + 50) {
       projectiles.splice(i, 1);
     }
   }
@@ -393,9 +395,8 @@ function handleProjectileHit(projectile, hitTarget) {
       projectile.vx = Math.cos(angle) * speed;
       projectile.vy = Math.sin(angle) * speed;
     }
-    if (projectile.bouncesUsed >= 3 || !nextTarget) projectile.canHitTargets = false;
-    // After three redirects (or when no target remains), preserve momentum and
-    // let gravity carry the ball naturally off-screen.
+    // Once the bounce limit is reached (or no target remains), preserve
+    // momentum but continue allowing ordinary collisions with later targets.
   }
 }
 
