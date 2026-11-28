@@ -51,6 +51,7 @@ let targetSpawnUpgradeLevel = 0;
 let rareTargetUpgradeLevel = 0;
 let splitShotLevel = 0;
 let bounceShotLevel = 0;
+let bombShotLevel = 0;
 let laserSightOwned = false;
 let laserSightSprite = null;
 let cannonballTier = 0;
@@ -68,6 +69,15 @@ let activePointerId = null;
 let charge = 0;
 let lastFrameTime = 0;
 const projectiles = [];
+const shrapnelPieces = [];
+const smokeParticles = [];
+const explosionEffects = [];
+let bombSprites = [];
+let fuseSprite = null;
+let emberSheet = null;
+let shrapnelSheet = null;
+let smokeSheet = null;
+let explosionSheets = [];
 
 function loadSprite(path) {
   return new Promise((resolve, reject) => {
@@ -90,6 +100,19 @@ const splitballPaths = [
   "public/assets/sprites/projectiles/splitball_medium01.png",
   "public/assets/sprites/projectiles/splitball_large01.png",
 ];
+const bombballPaths = [
+  "public/assets/sprites/projectiles/bombball_small01.png",
+  "public/assets/sprites/projectiles/bombball_medium01.png",
+  "public/assets/sprites/projectiles/bombball_large01.png",
+];
+const fusePath = "public/assets/sprites/projectiles/fuse_segment01.png";
+const emberPath = "public/assets/sprites/projectiles/embers_01.png";
+const shrapnelPath = "public/assets/sprites/projectiles/shrapnel_01.png";
+const smokePath = "public/assets/sprites/effects/smoke_FX01.png";
+const explosionPaths = [
+  "public/assets/sprites/effects/explosion01-Sheet.png",
+  "public/assets/sprites/effects/explosion02-Sheet.png",
+];
 const bouncyballPaths = [
   ["public/assets/sprites/projectiles/bouncyball_small01.png", "public/assets/sprites/projectiles/bouncyball_small02.png", "public/assets/sprites/projectiles/bouncyball_small03.png"],
   ["public/assets/sprites/projectiles/bouncyball_medium01.png", "public/assets/sprites/projectiles/bouncyball_medium02.png", "public/assets/sprites/projectiles/bouncyball_medium03.png"],
@@ -98,17 +121,23 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
+      loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
+      loadSprite(smokePath), ...explosionPaths.map(loadSprite),
+      ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
       ...bouncyballPaths.flat().map(loadSprite),
       ...TARGETS.map((target) => loadSprite(target.path)),
     ]);
     laserSightSprite = laserSight;
+    fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
+    smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
+    bombSprites = loadedSprites.slice(spriteIndex, spriteIndex += bombballPaths.length);
     cannonballSprites = loadedSprites.slice(spriteIndex, spriteIndex += cannonballPaths.length);
     splitballSprites = loadedSprites.slice(spriteIndex, spriteIndex += splitballPaths.length);
     bouncyballSprites = bouncyballPaths.map((paths) =>
@@ -256,6 +285,13 @@ function fireProjectile(barrel, base, cannonball) {
   const muzzleX = pivot.x + Math.cos(aimAngle) * muzzleDistance;
   const muzzleY = pivot.y + Math.sin(aimAngle) * muzzleDistance;
 
+  if (smokeSheet) {
+    const smokeCount = 1 + Math.round(power * 2);
+    for (let i = 0; i < smokeCount; i++) {
+      spawnSmoke(muzzleX, muzzleY, Math.cos(aimAngle + Math.PI) * (35 + Math.random() * 45) + (Math.random() - 0.5) * 35,
+        Math.sin(aimAngle + Math.PI) * (35 + Math.random() * 45) - 25 - Math.random() * 25, "barrel");
+    }
+  }
   projectiles.push({
     x: muzzleX,
     y: muzzleY,
@@ -273,6 +309,7 @@ function chooseProjectileSpecial(tier) {
   const eligibleSpecials = [];
   if (tier > 0 && Math.random() < Math.min(1, splitShotLevel * 0.10)) eligibleSpecials.push("split");
   if (Math.random() < Math.min(1, bounceShotLevel * 0.10)) eligibleSpecials.push("bounce");
+  if (Math.random() < Math.min(1, bombShotLevel * 0.05)) eligibleSpecials.push("bomb");
   if (!eligibleSpecials.length) return "normal";
   return eligibleSpecials[Math.floor(Math.random() * eligibleSpecials.length)];
 }
@@ -283,6 +320,7 @@ function chooseProjectileSprite(tier, special) {
     const variants = bouncyballSprites[tier];
     return variants[Math.floor(Math.random() * variants.length)];
   }
+  if (special === "bomb") return bombSprites[tier];
   return cannonballSprites[tier];
 }
 
@@ -320,7 +358,14 @@ function gameLoop(time, barrel, base, targetSprites) {
 }
 
 function updateProjectiles(deltaSeconds) {
+  updateSmokeParticles(deltaSeconds);
+  updateExplosionEffects(deltaSeconds);
+  updateShrapnel(deltaSeconds);
   for (const projectile of projectiles) {
+    if (projectile.special === "bomb" && projectile.fusing) {
+      updateBombFuse(projectile, deltaSeconds);
+      continue;
+    }
     const previousX = projectile.x;
     const previousY = projectile.y;
     // Integrate constant-acceleration motion analytically so projectile
@@ -337,6 +382,10 @@ function updateProjectiles(deltaSeconds) {
         previousX, previousY, projectile.x, projectile.y,
         target.x, target.y, target.radius + 12
       )) {
+        if (projectile.special === "bomb") {
+          startBombFuse(projectile, target);
+          break;
+        }
         awardPoints(target.points);
         scorePopups.push({
           x: target.x,
@@ -398,6 +447,62 @@ function handleProjectileHit(projectile, hitTarget) {
     // Once the bounce limit is reached (or no target remains), preserve
     // momentum but continue allowing ordinary collisions with later targets.
   }
+}
+
+function startBombFuse(projectile, target) {
+  projectile.fusing = true;
+  projectile.fuseAge = 0;
+  projectile.fuseDuration = 0.68;
+  projectile.vx *= 0.22;
+  projectile.vy = -Math.abs(projectile.vy) * 0.16 - 75;
+  projectile.targetHit = target;
+  projectile.x += projectile.vx * 0.025;
+  projectile.y -= 3;
+  for (let i = 0; i < 2; i++) spawnSmoke(projectile.x, projectile.y, (Math.random() - 0.5) * 45, -15 - Math.random() * 25, "impact");
+}
+
+function updateBombFuse(projectile, dt) {
+  projectile.fuseAge += dt;
+  projectile.x += projectile.vx * dt;
+  projectile.y += projectile.vy * dt + 0.5 * GRAVITY * dt * dt;
+  projectile.vy += GRAVITY * dt;
+  projectile.vx *= Math.pow(0.12, dt);
+  if (projectile.fuseAge >= projectile.fuseDuration) detonateBomb(projectile);
+}
+
+function detonateBomb(projectile) {
+  projectile.removeOnHit = true;
+  const tier = projectile.tier;
+  const frameCount = tier >= 2 ? 10 : 9;
+  explosionEffects.push({x: projectile.x, y: projectile.y, tier, age: 0, frameCount, frameDuration: 0.055, image: explosionSheets[tier >= 2 ? 1 : 0]});
+  const ranges = tier === 0 ? [2,3] : tier === 1 ? [3,4] : [4,6];
+  const count = ranges[0] + Math.floor(Math.random() * (ranges[1] - ranges[0] + 1));
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 240 + Math.random() * 260;
+    shrapnelPieces.push({x:projectile.x,y:projectile.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-40,imageIndex:Math.floor(Math.random()*4),age:0,lifetime:1.25,rotation:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*12});
+  }
+  const smokeCount = 3 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < smokeCount; i++) {
+    const angle = Math.random() * Math.PI * 2, speed = 12 + Math.random() * 48;
+    spawnSmoke(projectile.x, projectile.y, Math.cos(angle)*speed, Math.sin(angle)*speed-20, "explosion");
+  }
+}
+
+function spawnSmoke(x,y,vx,vy,kind="trail") {
+  smokeParticles.push({x,y,vx,vy,age:0,lifetime:kind==="barrel"?0.7:kind==="explosion"?0.85:0.48,frame:Math.floor(Math.random()*10),size:kind==="explosion"?0.8+Math.random()*0.9:0.55+Math.random()*0.55,kind});
+}
+
+function updateSmokeParticles(dt) {
+  for(let i=smokeParticles.length-1;i>=0;i--){const p=smokeParticles[i];p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(0.28,dt);p.vy*=Math.pow(0.32,dt);if(p.age>=p.lifetime)smokeParticles.splice(i,1);}
+}
+
+function updateExplosionEffects(dt) {
+  for(let i=explosionEffects.length-1;i>=0;i--){const e=explosionEffects[i];e.age+=dt;if(e.age>=e.frameCount*e.frameDuration)explosionEffects.splice(i,1);}
+}
+
+function updateShrapnel(dt) {
+  for(let i=shrapnelPieces.length-1;i>=0;i--){const p=shrapnelPieces[i],px=p.x,py=p.y;p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt+0.5*GRAVITY*0.32*dt*dt;p.vy+=GRAVITY*0.32*dt;p.rotation+=p.spin*dt;if(Math.random()<dt*22)spawnSmoke(p.x,p.y,(Math.random()-0.5)*12,(Math.random()-0.5)*12,"trail");let hit=false;for(let j=targets.length-1;j>=0;j--){const t=targets[j];if(segmentHitsCircle(px,py,p.x,p.y,t.x,t.y,t.radius+5)){awardPoints(t.points);scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});targets.splice(j,1);hit=true;break;}}if(hit||p.age>=p.lifetime||p.x < -40||p.x>canvas.width+40||p.y>canvas.height+40)shrapnelPieces.splice(i,1);}
 }
 
 function segmentHitsCircle(x1, y1, x2, y2, cx, cy, radius) {
@@ -483,6 +588,10 @@ function drawScene(barrel, base) {
   // Draw aiming guides first so they sit beneath targets, projectiles, and cannon art.
   drawTrajectoryGuides(barrel, base);
 
+  // Smoke and shrapnel trails sit behind every main object.
+  drawSmokeParticles();
+  drawShrapnel();
+
   // Targets appear in the playfield in front of the cannon.
   for (const target of targets) drawTarget(target);
 
@@ -494,17 +603,27 @@ function drawScene(barrel, base) {
     const drawHeight = projectile.image.naturalHeight * SPRITE_SCALE;
     ctx.save();
     ctx.translate(projectile.x, projectile.y);
-    ctx.rotate(Math.atan2(projectile.vy, projectile.vx));
-    ctx.drawImage(
-      projectile.image,
-      -drawWidth / 2,
-      -drawHeight / 2,
-      drawWidth,
-      drawHeight,
-    );
+    const angle = Math.atan2(projectile.vy, projectile.vx);
+    ctx.rotate(angle);
+    if (projectile.special === "bomb") {
+      const progress = projectile.fusing ? Math.min(1, projectile.fuseAge / projectile.fuseDuration) : 0;
+      ctx.scale(1 + progress * 0.48, 1 + progress * 0.48);
+      if (projectile.fusing && Math.floor(projectile.fuseAge * 18) % 2 === 1) ctx.filter = "sepia(1) saturate(8) hue-rotate(-35deg)";
+    }
+    ctx.drawImage(projectile.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    if (projectile.special === "bomb" && fuseSprite) {
+      const fw=fuseSprite.naturalWidth*SPRITE_SCALE,fh=fuseSprite.naturalHeight*SPRITE_SCALE;
+      ctx.filter="none";
+      ctx.drawImage(fuseSprite,-drawWidth*0.38,drawHeight*0.12,fw,fh);
+      const ex=-drawWidth*0.38+fw*0.9,ey=drawHeight*0.12-fh*0.15;
+      if(emberSheet){ctx.drawImage(emberSheet,0,0,3,3,ex-4,ey-4,9,9);}
+      ctx.fillStyle="#ffb52e";ctx.globalAlpha=0.8;ctx.beginPath();ctx.arc(ex,ey,2+Math.random()*1.5,0,Math.PI*2);ctx.fill();
+      if(Math.random()<0.8)spawnSmoke(projectile.x+Math.cos(angle)*ex-Math.sin(angle)*ey,projectile.y+Math.sin(angle)*ex+Math.cos(angle)*ey,(Math.random()-0.5)*18,-12-Math.random()*16,"trail");
+    }
     ctx.restore();
   }
 
+  drawExplosions();
   drawPlayer(barrel, base);
   drawChargeMeter(base);
   drawScore();
@@ -515,6 +634,18 @@ function drawScene(barrel, base) {
   if (gamePaused && !gameOver) drawUpgradeScreen();
   if (pauseMenuOpen) drawPauseMenu();
   if (gameOver) drawGameOverScreen();
+}
+
+function drawSmokeParticles() {
+  if(!smokeSheet)return;
+  for(const p of smokeParticles){const fw=16,fh=16,col=p.frame%5,row=Math.floor(p.frame/5),progress=p.age/p.lifetime,size=fw*SPRITE_SCALE*p.size*(0.8+progress*0.4);ctx.save();ctx.globalAlpha=(1-progress)*0.55;ctx.drawImage(smokeSheet,col*fw,row*fh,fw,fh,p.x-size/2,p.y-size/2,size,size);ctx.restore();}
+}
+function drawShrapnel() {
+  if(!shrapnelSheet)return;
+  for(const p of shrapnelPieces){const fw=5,fh=6,x=p.imageIndex*5,w=fw*SPRITE_SCALE,h=fh*SPRITE_SCALE;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation);ctx.globalAlpha=1-p.age/p.lifetime;ctx.drawImage(shrapnelSheet,x,0,fw,fh,-w/2,-h/2,w,h);ctx.restore();}
+}
+function drawExplosions() {
+  for(const e of explosionEffects){const image=e.image,frame=Math.min(e.frameCount-1,Math.floor(e.age/e.frameDuration)),fw=image.naturalWidth,fh=image.naturalHeight/e.frameCount,scale=SPRITE_SCALE*(e.tier===0?1.1:e.tier===1?1.45:1.9);ctx.save();ctx.globalAlpha=Math.min(1,(e.frameCount*e.frameDuration-e.age)/0.08);ctx.drawImage(image,0,frame*fh,fw,fh,e.x-fw*scale/2,e.y-fh*scale/2,fw*scale,fh*scale);ctx.restore();}
 }
 
 function drawTarget(target) {
@@ -618,6 +749,13 @@ const UPGRADE_DEFINITIONS = [
     apply: () => bounceShotLevel++,
   },
   {
+    id: "bombs",
+    title: "Bombs!",
+    description: "5% chance for a shot to become a bomb, exploding with deadly shrapnel. Stacks.",
+    available: () => true,
+    apply: () => bombShotLevel++,
+  },
+  {
     id: "laser-sight",
     title: "Laser Sight",
     description: "Attach a laser sight that shows a long-range shot trajectory. One-time upgrade.",
@@ -705,6 +843,7 @@ function getUpgradeStatus(upgradeId) {
     "rarer-targets": rareTargetUpgradeLevel > 0 ? `OWNED x${rareTargetUpgradeLevel} · ${(100 * rareWeight / totalTargetWeight).toFixed(1)}% rare targets` : "",
     "split-shot": splitShotLevel > 0 ? `OWNED x${splitShotLevel} · ${Math.min(100, splitShotLevel * 10)}% chance` : "",
     "bounce-shot": bounceShotLevel > 0 ? `OWNED x${bounceShotLevel} · ${Math.min(100, bounceShotLevel * 10)}% chance` : "",
+    "bombs": bombShotLevel > 0 ? `OWNED x${bombShotLevel} · ${Math.min(100, bombShotLevel * 5)}% chance` : "",
     "laser-sight": laserSightOwned ? "OWNED x1 · One-time upgrade" : "",
   };
   return statuses[upgradeId] || "";
@@ -798,6 +937,7 @@ function getOwnedUpgrades() {
     ["Rarer Targets", rareTargetUpgradeLevel],
     ["Split Shot", splitShotLevel],
     ["Bounce Shot", bounceShotLevel],
+    ["Bombs!", bombShotLevel],
     ["Laser Sight", laserSightOwned ? 1 : 0],
   ].filter((entry) => entry[1] > 0);
 }
@@ -977,6 +1117,7 @@ function resetRunState() {
   rareTargetUpgradeLevel = 0;
   splitShotLevel = 0;
   bounceShotLevel = 0;
+  bombShotLevel = 0;
   laserSightOwned = false;
   cannonballTier = 0;
   selectedUpgradeIndex = null;
