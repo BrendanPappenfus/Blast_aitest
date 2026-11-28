@@ -321,9 +321,12 @@ function updateProjectiles(deltaSeconds) {
   for (const projectile of projectiles) {
     const previousX = projectile.x;
     const previousY = projectile.y;
-    projectile.vy += GRAVITY * deltaSeconds;
+    // Integrate constant-acceleration motion analytically so projectile
+    // trajectories are frame-rate independent and match the aiming guides.
     projectile.x += projectile.vx * deltaSeconds;
-    projectile.y += projectile.vy * deltaSeconds;
+    projectile.y += projectile.vy * deltaSeconds +
+      0.5 * GRAVITY * deltaSeconds * deltaSeconds;
+    projectile.vy += GRAVITY * deltaSeconds;
 
     // Check the whole movement segment so fast cannonballs do not skip targets.
     for (let i = targets.length - 1; i >= 0; i--) {
@@ -985,17 +988,16 @@ function drawTrajectoryArc(startX, startY, angle, speed, duration, color, lineWi
   ctx.lineWidth = lineWidth;
   ctx.lineCap = "round";
 
-  // Sample finely for a smooth fade, while using the same semi-implicit
-  // gravity integration as updateProjectiles (at a 60 Hz reference step).
+  // Sample finely for a smooth fade. The projectile update uses the same
+  // frame-independent constant-acceleration equation below.
   const segmentCount = Math.max(24, Math.ceil(duration * 60));
-  const referenceStep = 1 / 60;
   let previous = null;
   for (let i = 0; i <= segmentCount; i++) {
     const t = duration * i / segmentCount;
     const point = {
       x: startX + Math.cos(angle) * speed * t,
       y: startY + Math.sin(angle) * speed * t +
-        0.5 * GRAVITY * t * (t + referenceStep),
+        0.5 * GRAVITY * t * t,
     };
     if (previous) {
       const progress = i / segmentCount;
