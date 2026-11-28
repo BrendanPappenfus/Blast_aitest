@@ -979,19 +979,27 @@ function getCurrentShotSpeed() {
 
 function drawTrajectoryArc(startX, startY, angle, speed, duration, color, lineWidth, alpha) {
   ctx.save();
-  ctx.globalAlpha = alpha;
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
   ctx.lineCap = "round";
-  ctx.beginPath();
-  const step = 0.045;
+  const step = 0.035;
+  let previous = null;
   for (let t = 0; t <= duration + 0.0001; t += step) {
-    const x = startX + Math.cos(angle) * speed * t;
-    const y = startY + Math.sin(angle) * speed * t + 0.5 * GRAVITY * t * t;
-    if (t === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    const point = {
+      x: startX + Math.cos(angle) * speed * t,
+      y: startY + Math.sin(angle) * speed * t + 0.5 * GRAVITY * t * t,
+    };
+    if (previous) {
+      const progress = Math.min(1, t / duration);
+      // Fade each short segment toward the end of the predicted path.
+      ctx.globalAlpha = alpha * (1 - progress);
+      ctx.beginPath();
+      ctx.moveTo(previous.x, previous.y);
+      ctx.lineTo(point.x, point.y);
+      ctx.stroke();
+    }
+    previous = point;
   }
-  ctx.stroke();
   ctx.restore();
 }
 
@@ -1002,8 +1010,11 @@ function drawTrajectoryGuides(barrel, base) {
   const muzzleY = pivot.y + Math.sin(aimAngle) * muzzleDistance;
   const speed = getCurrentShotSpeed();
 
-  // Short, subtle preview: enough to suggest the arc without replacing aiming.
-  drawTrajectoryArc(muzzleX, muzzleY, aimAngle, speed, 0.48, "#263238", 2, 0.55);
+  // Both guides are visible only while the player is actively charging a shot.
+  if (chargingSince === null) return;
+
+  // Keep the built-in guide deliberately short—about one sixth of its prior length.
+  drawTrajectoryArc(muzzleX, muzzleY, aimAngle, speed, 0.08, "#263238", 2, 0.92);
 
   if (laserSightOwned && laserSightSprite) {
     // The scope sits above the barrel, so this guide intentionally starts
@@ -1014,7 +1025,7 @@ function drawTrajectoryGuides(barrel, base) {
       Math.sin(aimAngle) * scopeHeight;
     const originY = pivot.y + Math.sin(aimAngle) * scopeForward +
       Math.cos(aimAngle) * scopeHeight;
-    drawTrajectoryArc(originX, originY, aimAngle, speed, 1.65, "#ff2525", 1.5, 0.9);
+    drawTrajectoryArc(originX, originY, aimAngle, speed, 1.65, "#ff2525", 1.7, 0.98);
   }
 }
 
@@ -1038,7 +1049,7 @@ function drawPlayer(barrel, base) {
     barrelWidth,
     barrelHeight,
   );
-  if (laserSightOwned && laserSightSprite) {
+  if (chargingSince !== null && laserSightOwned && laserSightSprite) {
     const scopeWidth = laserSightSprite.naturalWidth * SPRITE_SCALE;
     const scopeHeight = laserSightSprite.naturalHeight * SPRITE_SCALE;
     ctx.drawImage(laserSightSprite, -34, -61, scopeWidth, scopeHeight);
