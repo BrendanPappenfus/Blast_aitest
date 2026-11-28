@@ -264,15 +264,17 @@ function fireProjectile(barrel, base, cannonball) {
     image: projectileImage,
     tier: cannonballTier,
     special: specialType,
+    bouncesUsed: 0,
+    canHitTargets: true,
   });
 }
 
 function chooseProjectileSpecial(tier) {
-  const split = tier > 0 && Math.random() < Math.min(1, splitShotLevel * 0.10);
-  const bounce = Math.random() < Math.min(1, bounceShotLevel * 0.10);
-  if (split) return "split";
-  if (bounce) return "bounce";
-  return "normal";
+  const eligibleSpecials = [];
+  if (tier > 0 && Math.random() < Math.min(1, splitShotLevel * 0.10)) eligibleSpecials.push("split");
+  if (Math.random() < Math.min(1, bounceShotLevel * 0.10)) eligibleSpecials.push("bounce");
+  if (!eligibleSpecials.length) return "normal";
+  return eligibleSpecials[Math.floor(Math.random() * eligibleSpecials.length)];
 }
 
 function chooseProjectileSprite(tier, special) {
@@ -329,7 +331,7 @@ function updateProjectiles(deltaSeconds) {
     projectile.vy += GRAVITY * deltaSeconds;
 
     // Check the whole movement segment so fast cannonballs do not skip targets.
-    for (let i = targets.length - 1; i >= 0; i--) {
+    if (projectile.canHitTargets !== false) for (let i = targets.length - 1; i >= 0; i--) {
       const target = targets[i];
       if (segmentHitsCircle(
         previousX, previousY, projectile.x, projectile.y,
@@ -378,20 +380,22 @@ function handleProjectileHit(projectile, hitTarget) {
       });
     }
   } else if (projectile.special === "bounce") {
-    const nextTarget = targets
+    projectile.bouncesUsed = (projectile.bouncesUsed || 0) + 1;
+    const nextTarget = projectile.bouncesUsed <= 3 ? targets
       .filter((target) => target !== hitTarget)
       .sort((a, b) =>
         Math.hypot(a.x - projectile.x, a.y - projectile.y) -
         Math.hypot(b.x - projectile.x, b.y - projectile.y)
-      )[0];
+      )[0] : null;
     if (nextTarget) {
       const speed = Math.hypot(projectile.vx, projectile.vy);
       const angle = Math.atan2(nextTarget.y - projectile.y, nextTarget.x - projectile.x);
       projectile.vx = Math.cos(angle) * speed;
       projectile.vy = Math.sin(angle) * speed;
     }
-    // With no other target available, keep the current velocity and let gravity
-    // carry the ball naturally off-screen.
+    if (projectile.bouncesUsed >= 3 || !nextTarget) projectile.canHitTargets = false;
+    // After three redirects (or when no target remains), preserve momentum and
+    // let gravity carry the ball naturally off-screen.
   }
 }
 
@@ -661,8 +665,8 @@ function handleUpgradeChoice(point) {
   const gap = 18;
   const totalWidth = cardWidth * upgradeChoices.length + gap * (upgradeChoices.length - 1);
   const startX = (canvas.width - totalWidth) / 2;
-  const cardY = 220;
-  const cardHeight = 150;
+  const cardY = 190;
+  const cardHeight = 140;
 
   for (let i = 0; i < upgradeChoices.length; i++) {
     const x = startX + i * (cardWidth + gap);
@@ -687,6 +691,24 @@ function drawTopProgressBar() {
   ctx.fillRect(x, y + height - 1, width, 1);
 }
 
+
+function getUpgradeStatus(upgradeId) {
+  const rareWeight = 27 * (1 + rareTargetUpgradeLevel * 0.25) +
+    13 * (1 + rareTargetUpgradeLevel * 0.6) +
+    5 * (1 + rareTargetUpgradeLevel);
+  const totalTargetWeight = 55 + rareWeight;
+  const statuses = {
+    "faster-charge": chargeUpgradeLevel > 0 ? `OWNED x${chargeUpgradeLevel} · ${Math.round(chargeUpgradeLevel * 35)}% faster charge` : "",
+    "more-targets": targetSpawnUpgradeLevel > 0 ? `OWNED x${targetSpawnUpgradeLevel} · ${(100 * (1 - Math.pow(0.82, targetSpawnUpgradeLevel))).toFixed(1)}% faster spawns` : "",
+    "bigger-cannonballs": cannonballTier > 0 ? `OWNED · Tier ${cannonballTier + 1}` : "",
+    "rarer-targets": rareTargetUpgradeLevel > 0 ? `OWNED x${rareTargetUpgradeLevel} · ${(100 * rareWeight / totalTargetWeight).toFixed(1)}% rare targets` : "",
+    "split-shot": splitShotLevel > 0 ? `OWNED x${splitShotLevel} · ${Math.min(100, splitShotLevel * 10)}% chance` : "",
+    "bounce-shot": bounceShotLevel > 0 ? `OWNED x${bounceShotLevel} · ${Math.min(100, bounceShotLevel * 10)}% chance` : "",
+    "laser-sight": laserSightOwned ? "OWNED x1 · One-time upgrade" : "",
+  };
+  return statuses[upgradeId] || "";
+}
+
 function drawUpgradeScreen() {
   ctx.save();
   ctx.fillStyle = "rgba(15, 20, 30, 0.82)";
@@ -696,16 +718,16 @@ function drawUpgradeScreen() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold 32px sans-serif";
-  ctx.fillText("CHOOSE AN UPGRADE", canvas.width / 2, 155);
+  ctx.fillText("CHOOSE AN UPGRADE", canvas.width / 2, 125);
   ctx.font = "16px sans-serif";
-  ctx.fillText("Gameplay and the round timer are paused", canvas.width / 2, 184);
+  ctx.fillText("Gameplay and the round timer are paused", canvas.width / 2, 154);
 
   const cardWidth = 250;
   const gap = 18;
   const totalWidth = cardWidth * upgradeChoices.length + gap * (upgradeChoices.length - 1);
   const startX = (canvas.width - totalWidth) / 2;
-  const cardY = 220;
-  const cardHeight = 150;
+  const cardY = 190;
+  const cardHeight = 140;
 
   upgradeChoices.forEach((upgrade, index) => {
     const x = startX + index * (cardWidth + gap);
@@ -726,7 +748,14 @@ function drawUpgradeScreen() {
     ctx.fillStyle = selectedUpgradeIndex === index ? "#147a52" : "#9a6b00";
     ctx.font = "bold 12px sans-serif";
     ctx.fillText(selectedUpgradeIndex === index ? "SELECTED" : "CLICK TO SELECT",
-      x + cardWidth / 2, cardY + 128);
+      x + cardWidth / 2, cardY + 120);
+
+    const status = getUpgradeStatus(upgrade.id);
+    if (status) {
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(status, x + cardWidth / 2, cardY + cardHeight + 22);
+    }
   });
 
   const confirmX = canvas.width / 2 - 115;
