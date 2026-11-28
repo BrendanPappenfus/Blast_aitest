@@ -456,9 +456,9 @@ function handleProjectileHit(projectile, hitTarget) {
 function startBombFuse(projectile, target) {
   projectile.fusing = true;
   projectile.fuseAge = 0;
-  projectile.fuseDuration = 0.68;
-  projectile.vx *= 0.22;
-  projectile.vy = -Math.abs(projectile.vy) * 0.16 - 75;
+  projectile.fuseDuration = 0.5;
+  projectile.vx *= 0.18;
+  projectile.vy = -Math.max(150, Math.abs(projectile.vy) * 0.28 + 135);
   projectile.targetHit = target;
   projectile.x += projectile.vx * 0.025;
   projectile.y -= 3;
@@ -478,7 +478,22 @@ function detonateBomb(projectile) {
   projectile.removeOnHit = true;
   const tier = projectile.tier;
   const frameCount = tier >= 2 ? 10 : 9;
-  explosionEffects.push({x: projectile.x, y: projectile.y, tier, age: 0, frameCount, frameDuration: 0.055, image: explosionSheets[tier >= 2 ? 1 : 0]});
+  const explosionImage = explosionSheets[tier >= 2 ? 1 : 0];
+  const frameWidth = explosionImage.naturalWidth;
+  const frameHeight = explosionImage.naturalHeight / frameCount;
+  const explosionScale = SPRITE_SCALE * (tier === 0 ? 1.1 : tier === 1 ? 1.45 : 1.9);
+  const hitRadius = Math.max(frameWidth, frameHeight) * explosionScale * 0.5;
+  // The animated blast has an area hitbox: every target inside its visible
+  // footprint is destroyed once when the explosion begins.
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const target = targets[i];
+    if (Math.hypot(target.x - projectile.x, target.y - projectile.y) <= hitRadius + target.radius * 0.35) {
+      awardPoints(target.points);
+      scorePopups.push({x:target.x,y:target.y,text:`+${target.points}`,age:0,lifetime:1100});
+      targets.splice(i, 1);
+    }
+  }
+  explosionEffects.push({x: projectile.x, y: projectile.y, tier, age: 0, frameCount, frameDuration: 0.055, image: explosionImage, hitRadius});
   const ranges = tier === 0 ? [2,3] : tier === 1 ? [3,4] : [4,6];
   const count = ranges[0] + Math.floor(Math.random() * (ranges[1] - ranges[0] + 1));
   for (let i = 0; i < count; i++) {
@@ -618,9 +633,17 @@ function drawScene(barrel, base) {
     if (projectile.special === "bomb") {
       const progress = projectile.fusing ? Math.min(1, projectile.fuseAge / projectile.fuseDuration) : 0;
       ctx.scale(1 + progress * 0.48, 1 + progress * 0.48);
-      if (projectile.fusing && Math.floor(projectile.fuseAge * 18) % 2 === 1) ctx.filter = "sepia(1) saturate(8) hue-rotate(-35deg)";
     }
     ctx.drawImage(projectile.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    if (projectile.special === "bomb" && projectile.fusing) {
+      // Source-atop tints every opaque pixel, including the black bomb art.
+      // Unlike a hue filter, this makes the red warning build progressively.
+      const tintStrength = 0.08 + progress * 0.82;
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = `rgba(255, 18, 12, ${tintStrength})`;
+      ctx.fillRect(-drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      ctx.globalCompositeOperation = "source-over";
+    }
     if (projectile.special === "bomb" && fuseSprite) {
       const fw=fuseSprite.naturalWidth*SPRITE_SCALE,fh=fuseSprite.naturalHeight*SPRITE_SCALE;
       ctx.filter="none";
