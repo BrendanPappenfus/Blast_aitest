@@ -472,6 +472,9 @@ function drawScene(barrel, base) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
 
+  // Draw aiming guides first so they sit beneath targets, projectiles, and cannon art.
+  drawTrajectoryGuides(barrel, base);
+
   // Targets appear in the playfield in front of the cannon.
   for (const target of targets) drawTarget(target);
 
@@ -495,7 +498,6 @@ function drawScene(barrel, base) {
   }
 
   drawPlayer(barrel, base);
-  drawTrajectoryGuides(barrel, base);
   drawChargeMeter(base);
   drawScore();
   drawScorePopups();
@@ -982,16 +984,21 @@ function drawTrajectoryArc(startX, startY, angle, speed, duration, color, lineWi
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
   ctx.lineCap = "round";
-  const step = 0.035;
+
+  // Sample finely for a smooth fade, while using the same semi-implicit
+  // gravity integration as updateProjectiles (at a 60 Hz reference step).
+  const segmentCount = Math.max(24, Math.ceil(duration * 60));
+  const referenceStep = 1 / 60;
   let previous = null;
-  for (let t = 0; t <= duration + 0.0001; t += step) {
+  for (let i = 0; i <= segmentCount; i++) {
+    const t = duration * i / segmentCount;
     const point = {
       x: startX + Math.cos(angle) * speed * t,
-      y: startY + Math.sin(angle) * speed * t + 0.5 * GRAVITY * t * t,
+      y: startY + Math.sin(angle) * speed * t +
+        0.5 * GRAVITY * t * (t + referenceStep),
     };
     if (previous) {
-      const progress = Math.min(1, t / duration);
-      // Fade each short segment toward the end of the predicted path.
+      const progress = i / segmentCount;
       ctx.globalAlpha = alpha * (1 - progress);
       ctx.beginPath();
       ctx.moveTo(previous.x, previous.y);
@@ -1002,7 +1009,6 @@ function drawTrajectoryArc(startX, startY, angle, speed, duration, color, lineWi
   }
   ctx.restore();
 }
-
 function drawTrajectoryGuides(barrel, base) {
   const pivot = getCannonPivot(base);
   const muzzleDistance = barrel.naturalWidth * (1 - BARREL_PIVOT_X) * SPRITE_SCALE;
