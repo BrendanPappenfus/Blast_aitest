@@ -1031,11 +1031,6 @@ function drawPlayer(barrel, base) {
   ctx.rotate(aimAngle);
   const compression = 1 - charge * 0.10;
   ctx.scale(compression, 1);
-  if (laserSightOwned && laserSightSprite) {
-    const scopeWidth = laserSightSprite.naturalWidth * SPRITE_SCALE;
-    const scopeHeight = laserSightSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(laserSightSprite, -34, -61, scopeWidth, scopeHeight);
-  }
   ctx.drawImage(
     barrel,
     -barrelWidth * BARREL_PIVOT_X,
@@ -1043,6 +1038,11 @@ function drawPlayer(barrel, base) {
     barrelWidth,
     barrelHeight,
   );
+  if (laserSightOwned && laserSightSprite) {
+    const scopeWidth = laserSightSprite.naturalWidth * SPRITE_SCALE;
+    const scopeHeight = laserSightSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(laserSightSprite, -34, -61, scopeWidth, scopeHeight);
+  }
   ctx.restore();
 
   // The fixed stand remains in front of the barrel.
