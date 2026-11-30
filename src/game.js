@@ -529,7 +529,7 @@ function updateShrapnel(dt) {
         vx: -p.vx / speed * (18 + Math.random() * 24) + (Math.random() - 0.5) * spread,
         vy: -p.vy / speed * (18 + Math.random() * 24) + (Math.random() - 0.5) * spread,
         age: 0,
-        lifetime: 0.18 + Math.random() * 0.22,
+        lifetime: 0.55 + Math.random() * 0.30,
         size: 2 + Math.floor(Math.random() * 2),
         color: Math.random() < 0.18 ? "#b85b2a" : Math.random() < 0.5 ? "#272321" : "#51463e",
       });
