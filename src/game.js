@@ -159,7 +159,7 @@ async function startGame() {
     );
 
     canvas.addEventListener("pointermove", (event) => {
-      if (!gameStarted || gamePaused || pauseMenuOpen || gameOver) return;
+      if (!gameStarted || gamePaused || pauseMenuOpen || devMenuOpen || gameOver) return;
       const pointer = getCanvasPoint(event);
       const pivot = getCannonPivot(base);
       aimAngle = Math.atan2(pointer.y - pivot.y, pointer.x - pivot.x);
@@ -1180,7 +1180,7 @@ function drawPauseMenu() {
 const DEV_UPGRADE_CONTROLS = [
   { id: "faster-charge", title: "Faster Charge", get: () => chargeUpgradeLevel, add: () => chargeUpgradeLevel++, remove: () => chargeUpgradeLevel = Math.max(0, chargeUpgradeLevel - 1) },
   { id: "more-targets", title: "More Targets", get: () => targetSpawnUpgradeLevel, add: () => targetSpawnUpgradeLevel++, remove: () => targetSpawnUpgradeLevel = Math.max(0, targetSpawnUpgradeLevel - 1) },
-  { id: "bigger-cannonballs", title: "Bigger Cannonballs", get: () => cannonballTier, add: () => cannonballTier = Math.min(cannonballSprites.length - 1, cannonballTier + 1), remove: () => cannonballTier = Math.max(0, cannonballTier - 1), format: (value) => ["Small", "Medium", "Large"][value] || "Small" },
+  { id: "bigger-cannonballs", title: "Bigger Cannonballs", get: () => cannonballTier, add: () => cannonballTier = Math.min(cannonballSprites.length - 1, cannonballTier + 1), remove: () => cannonballTier = Math.max(0, cannonballTier - 1) },
   { id: "rarer-targets", title: "Rarer Targets", get: () => rareTargetUpgradeLevel, add: () => rareTargetUpgradeLevel++, remove: () => rareTargetUpgradeLevel = Math.max(0, rareTargetUpgradeLevel - 1) },
   { id: "split-shot", title: "Split Shot", get: () => splitShotLevel, add: () => splitShotLevel++, remove: () => splitShotLevel = Math.max(0, splitShotLevel - 1) },
   { id: "bounce-shot", title: "Bounce Shot", get: () => bounceShotLevel, add: () => bounceShotLevel++, remove: () => bounceShotLevel = Math.max(0, bounceShotLevel - 1) },
