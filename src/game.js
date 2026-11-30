@@ -1,6 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
+const VERSION = "0.3.1";
 const SPRITE_SCALE = 3;
 const player = {
   x: 90,
@@ -1334,6 +1335,13 @@ function drawStartScreen() {
   ctx.fillText("ENDLESS", 605, 345);
   ctx.font = "13px sans-serif";
   ctx.fillText("No time limit", 605, 368);
+
+  // Small build label, shown only on the title screen.
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.font = "12px sans-serif";
+  ctx.fillText(VERSION, canvas.width - 12, canvas.height - 10);
   ctx.restore();
 }
 
