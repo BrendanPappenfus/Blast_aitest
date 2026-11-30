@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.2";
+const VERSION = "0.3.3";
 const SPRITE_SCALE = 3;
 const player = {
   x: 90,
@@ -507,7 +507,6 @@ function detonateBomb(projectile) {
   for (let i = targets.length - 1; i >= 0; i--) {
     const target = targets[i];
     if (Math.hypot(target.x - projectile.x, target.y - projectile.y) <= hitRadius + target.radius * 0.35) {
-      registerShotHit(projectile.shotId);
       registerShotHit(projectile.shotId);
       awardPoints(target.points);
       scorePopups.push({x:target.x,y:target.y,text:`+${target.points}`,age:0,lifetime:1100});
