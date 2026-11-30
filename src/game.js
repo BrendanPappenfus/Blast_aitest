@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 const SPRITE_SCALE = 3;
 const player = {
   x: 90,
@@ -1315,7 +1315,7 @@ function drawStartScreen() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold 38px sans-serif";
-  ctx.fillText("READY, AIM, FIRE!", canvas.width / 2, 220);
+  ctx.fillText("Blast!!", canvas.width / 2, 220);
   ctx.font = "18px sans-serif";
   ctx.fillText("Choose your game mode", canvas.width / 2, 270);
   ctx.fillStyle = "#238653";
