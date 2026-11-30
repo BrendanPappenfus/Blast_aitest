@@ -77,6 +77,11 @@ let screenShakeTime = 0;
 let screenShakeDuration = 0;
 let screenShakeStrength = 0;
 const projectiles = [];
+const shotRecords = new Map();
+let nextShotId = 1;
+let latestShotId = null;
+let currentComboHits = 0;
+let comboBonusPopups = [];
 const shrapnelPieces = [];
 const smokeParticles = [];
 const explosionEffects = [];
@@ -323,7 +328,12 @@ function fireProjectile(barrel, base, cannonball) {
         Math.sin(aimAngle + Math.PI) * (35 + Math.random() * 45) - 25 - Math.random() * 25, "barrel");
     }
   }
+  const shotId = nextShotId++;
+  shotRecords.set(shotId, { hits: 0 });
+  latestShotId = shotId;
+  currentComboHits = 0;
   projectiles.push({
+    shotId,
     x: muzzleX,
     y: muzzleY,
     vx: Math.cos(aimAngle) * speed,
@@ -417,6 +427,7 @@ function updateProjectiles(deltaSeconds) {
       )) {
         hitTarget = target;
         if (projectile.special !== "bomb") {
+          registerShotHit(projectile.shotId);
           awardPoints(target.points);
           scorePopups.push({
             x: target.x, y: target.y, text: `+${target.points}`,
@@ -433,7 +444,7 @@ function updateProjectiles(deltaSeconds) {
     if (hitTarget && projectile.special === "bomb") {
       // The bomb itself never damages its impact target. Remove it first,
       // then apply the explosion's one-time area hitbox.
-      const blast = { x: projectile.x, y: projectile.y, tier: projectile.tier };
+      const blast = { x: projectile.x, y: projectile.y, tier: projectile.tier, shotId: projectile.shotId };
       projectiles.splice(i, 1);
       detonateBomb(blast);
       continue;
@@ -443,6 +454,7 @@ function updateProjectiles(deltaSeconds) {
       projectiles.splice(i, 1);
     }
   }
+  settleCompletedShots();
 }
 
 function handleProjectileHit(projectile, hitTarget) {
@@ -454,6 +466,7 @@ function handleProjectileHit(projectile, hitTarget) {
       const childAngle = angle + direction * 0.24;
       const special = chooseProjectileSpecial(childTier);
       projectiles.push({
+        shotId: projectile.shotId,
         x: projectile.x, y: projectile.y,
         vx: Math.cos(childAngle) * speed,
         vy: Math.sin(childAngle) * speed,
@@ -494,6 +507,8 @@ function detonateBomb(projectile) {
   for (let i = targets.length - 1; i >= 0; i--) {
     const target = targets[i];
     if (Math.hypot(target.x - projectile.x, target.y - projectile.y) <= hitRadius + target.radius * 0.35) {
+      registerShotHit(projectile.shotId);
+      registerShotHit(projectile.shotId);
       awardPoints(target.points);
       scorePopups.push({x:target.x,y:target.y,text:`+${target.points}`,age:0,lifetime:1100});
       targets.splice(i, 1);
@@ -508,7 +523,7 @@ function detonateBomb(projectile) {
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 240 + Math.random() * 260;
-    shrapnelPieces.push({x:projectile.x,y:projectile.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-40,imageIndex:Math.floor(Math.random()*4),age:0,lifetime:1.25,rotation:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*12});
+    shrapnelPieces.push({shotId:projectile.shotId,x:projectile.x,y:projectile.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-40,imageIndex:Math.floor(Math.random()*4),age:0,lifetime:1.25,rotation:Math.random()*Math.PI*2,spin:(Math.random()-0.5)*12});
   }
   const smokeCount = 3 + Math.floor(Math.random() * 4);
   for (let i = 0; i < smokeCount; i++) {
@@ -563,6 +578,7 @@ function updateShrapnel(dt) {
     for (let j = targets.length - 1; j >= 0; j--) {
       const t = targets[j];
       if (segmentHitsCircle(px, py, p.x, p.y, t.x, t.y, t.radius + 5)) {
+        registerShotHit(p.shotId);
         awardPoints(t.points);
         scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});
         targets.splice(j, 1);
@@ -615,9 +631,11 @@ function updateTargets(time, deltaSeconds, targetSprites) {
 
   for (let i = scorePopups.length - 1; i >= 0; i--) {
     scorePopups[i].age += deltaSeconds * 1000;
-    if (scorePopups[i].age >= scorePopups[i].lifetime) {
-      scorePopups.splice(i, 1);
-    }
+    if (scorePopups[i].age >= scorePopups[i].lifetime) scorePopups.splice(i, 1);
+  }
+  for (let i = comboBonusPopups.length - 1; i >= 0; i--) {
+    comboBonusPopups[i].age += deltaSeconds * 1000;
+    if (comboBonusPopups[i].age >= comboBonusPopups[i].lifetime) comboBonusPopups.splice(i, 1);
   }
 }
 
@@ -716,6 +734,7 @@ function drawScene(barrel, base) {
   drawChargeMeter(base);
   drawScore();
   drawScorePopups();
+  drawComboCounter();
   drawTopProgressBar();
   if (gameStarted && !gameOver) drawPauseButton();
   if (!gameStarted && !gameOver) drawStartScreen();
@@ -1396,11 +1415,68 @@ function resetRunState() {
   screenShakeDuration = 0;
   screenShakeStrength = 0;
   scorePopups = [];
+  shotRecords.clear();
+  nextShotId = 1;
+  latestShotId = null;
+  currentComboHits = 0;
+  comboBonusPopups = [];
   nextTargetSpawn = 0;
   chargingSince = null;
   activePointerId = null;
   charge = 0;
   nextProjectile = rollNextProjectile();
+}
+
+function registerShotHit(shotId) {
+  if (shotId == null) return;
+  const shot = shotRecords.get(shotId);
+  if (!shot) return;
+  shot.hits++;
+  if (shotId === latestShotId) currentComboHits = shot.hits;
+}
+
+function settleCompletedShots() {
+  for (const [shotId, shot] of shotRecords) {
+    const hasProjectiles = projectiles.some((projectile) => projectile.shotId === shotId);
+    const hasShrapnel = shrapnelPieces.some((piece) => piece.shotId === shotId);
+    if (hasProjectiles || hasShrapnel) continue;
+    shotRecords.delete(shotId);
+    if (shot.hits > 0) {
+      const bonus = shot.hits * shot.hits;
+      awardPoints(bonus);
+      comboBonusPopups.push({text:`+${bonus}`,x:canvas.width-24,y:canvas.height-66,age:0,lifetime:1250});
+    }
+    if (shotId === latestShotId) currentComboHits = 0;
+  }
+}
+
+function drawComboCounter() {
+  for (const popup of comboBonusPopups) {
+    const progress = popup.age / popup.lifetime;
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 23px sans-serif";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(255,255,255,0.95)";
+    const y = popup.y - progress * 38;
+    ctx.strokeText(popup.text, popup.x, y);
+    ctx.fillStyle = "#65caff";
+    ctx.fillText(popup.text, popup.x, y);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.font = "bold 25px sans-serif";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  ctx.fillStyle = "#65caff";
+  const label = `x${currentComboHits}`;
+  ctx.strokeText(label, canvas.width-24, canvas.height-17);
+  ctx.fillText(label, canvas.width-24, canvas.height-17);
+  ctx.restore();
 }
 
 function drawScorePopups() {
