@@ -77,6 +77,7 @@ const smokeParticles = [];
 const explosionEffects = [];
 const emberParticles = [];
 const smokeStreaks = [];
+const shrapnelTrailPixels = [];
 let bombSprites = [];
 let fuseSprite = null;
 let emberSheet = null;
@@ -510,7 +511,53 @@ function updateExplosionEffects(dt) {
 }
 
 function updateShrapnel(dt) {
-  for(let i=shrapnelPieces.length-1;i>=0;i--){const p=shrapnelPieces[i],px=p.x,py=p.y;p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt+0.5*GRAVITY*0.32*dt*dt;p.vy+=GRAVITY*0.32*dt;p.rotation+=p.spin*dt;if(Math.random()<dt*22)smokeStreaks.push({x:p.x,y:p.y,vx:p.vx,vy:p.vy,age:0,lifetime:0.32+Math.random()*0.18,length:7+Math.random()*9});let hit=false;for(let j=targets.length-1;j>=0;j--){const t=targets[j];if(segmentHitsCircle(px,py,p.x,p.y,t.x,t.y,t.radius+5)){awardPoints(t.points);scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});targets.splice(j,1);hit=true;break;}}if(hit||p.age>=p.lifetime||p.x < -40||p.x>canvas.width+40||p.y>canvas.height+40)shrapnelPieces.splice(i,1);}
+  for (let i = shrapnelPieces.length - 1; i >= 0; i--) {
+    const p = shrapnelPieces[i], px = p.x, py = p.y;
+    p.age += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt + 0.5 * GRAVITY * 0.32 * dt * dt;
+    p.vy += GRAVITY * 0.32 * dt;
+    p.rotation += p.spin * dt;
+    p.trailSpawnTimer = (p.trailSpawnTimer || 0) + dt;
+    while (p.trailSpawnTimer >= 0.035) {
+      p.trailSpawnTimer -= 0.035;
+      const speed = Math.hypot(p.vx, p.vy) || 1;
+      const spread = 14;
+      shrapnelTrailPixels.push({
+        x: p.x + (Math.random() - 0.5) * 3,
+        y: p.y + (Math.random() - 0.5) * 3,
+        vx: -p.vx / speed * (18 + Math.random() * 24) + (Math.random() - 0.5) * spread,
+        vy: -p.vy / speed * (18 + Math.random() * 24) + (Math.random() - 0.5) * spread,
+        age: 0,
+        lifetime: 0.18 + Math.random() * 0.22,
+        size: 2 + Math.floor(Math.random() * 2),
+        color: Math.random() < 0.18 ? "#b85b2a" : Math.random() < 0.5 ? "#272321" : "#51463e",
+      });
+    }
+    let hit = false;
+    for (let j = targets.length - 1; j >= 0; j--) {
+      const t = targets[j];
+      if (segmentHitsCircle(px, py, p.x, p.y, t.x, t.y, t.radius + 5)) {
+        awardPoints(t.points);
+        scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});
+        targets.splice(j, 1);
+        hit = true;
+        break;
+      }
+    }
+    if (hit || p.age >= p.lifetime || p.x < -40 || p.x > canvas.width + 40 || p.y > canvas.height + 40) {
+      shrapnelPieces.splice(i, 1);
+    }
+  }
+  for (let i = shrapnelTrailPixels.length - 1; i >= 0; i--) {
+    const pixel = shrapnelTrailPixels[i];
+    pixel.age += dt;
+    pixel.x += pixel.vx * dt;
+    pixel.y += pixel.vy * dt;
+    pixel.vx *= Math.pow(0.12, dt);
+    pixel.vy = pixel.vy * Math.pow(0.12, dt) + 32 * dt;
+    if (pixel.age >= pixel.lifetime) shrapnelTrailPixels.splice(i, 1);
+  }
 }
 
 function segmentHitsCircle(x1, y1, x2, y2, cx, cy, radius) {
@@ -660,8 +707,24 @@ function drawSmokeParticles() {
   if(emberSheet)for(const p of emberParticles){const fade=1-p.age/p.lifetime;ctx.save();ctx.globalAlpha=fade;ctx.drawImage(emberSheet,0,7,3,3,p.x-3,p.y-3,6,6);ctx.restore();}
 }
 function drawShrapnel() {
-  if(!shrapnelSheet)return;
-  for(const p of shrapnelPieces){const fw=5,fh=6,x=p.imageIndex*5,w=fw*SPRITE_SCALE,h=fh*SPRITE_SCALE;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation);ctx.globalAlpha=1-p.age/p.lifetime;ctx.drawImage(shrapnelSheet,x,0,fw,fh,-w/2,-h/2,w,h);ctx.restore();}
+  for (const pixel of shrapnelTrailPixels) {
+    const fade = 1 - pixel.age / pixel.lifetime;
+    ctx.save();
+    ctx.globalAlpha = fade * 0.85;
+    ctx.fillStyle = pixel.color;
+    ctx.fillRect(Math.round(pixel.x), Math.round(pixel.y), pixel.size, pixel.size);
+    ctx.restore();
+  }
+  if (!shrapnelSheet) return;
+  for (const p of shrapnelPieces) {
+    const fw = 5, fh = 6, x = p.imageIndex * 5, w = fw * SPRITE_SCALE, h = fh * SPRITE_SCALE;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rotation);
+    ctx.globalAlpha = 1 - p.age / p.lifetime;
+    ctx.drawImage(shrapnelSheet, x, 0, fw, fh, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
 }
 function drawExplosions() {
   for (const e of explosionEffects) {
@@ -1166,6 +1229,7 @@ function resetRunState() {
   explosionEffects.length = 0;
   emberParticles.length = 0;
   smokeStreaks.length = 0;
+  shrapnelTrailPixels.length = 0;
   screenShakeTime = 0;
   screenShakeDuration = 0;
   screenShakeStrength = 0;
