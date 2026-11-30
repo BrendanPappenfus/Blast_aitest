@@ -365,53 +365,49 @@ function updateProjectiles(deltaSeconds) {
   updateSmokeStreaks(deltaSeconds);
   updateExplosionEffects(deltaSeconds);
   updateShrapnel(deltaSeconds);
-  for (const projectile of projectiles) {
-    if (projectile.special === "bomb" && projectile.fusing) {
-      updateBombFuse(projectile, deltaSeconds);
-      continue;
-    }
+  // Iterate backwards so a bomb is removed before its blast can award points
+  // or create effects; avoid mutating an active for-of iteration.
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const projectile = projectiles[i];
     const previousX = projectile.x;
     const previousY = projectile.y;
-    // Integrate constant-acceleration motion analytically so projectile
-    // trajectories are frame-rate independent and match the aiming guides.
     projectile.x += projectile.vx * deltaSeconds;
     projectile.y += projectile.vy * deltaSeconds +
       0.5 * GRAVITY * deltaSeconds * deltaSeconds;
     projectile.vy += GRAVITY * deltaSeconds;
 
-    // Check the whole movement segment so fast cannonballs do not skip targets.
-    for (let i = targets.length - 1; i >= 0; i--) {
-      const target = targets[i];
+    let hitTarget = null;
+    for (let j = targets.length - 1; j >= 0; j--) {
+      const target = targets[j];
       if (segmentHitsCircle(
         previousX, previousY, projectile.x, projectile.y,
         target.x, target.y, target.radius + 12
       )) {
-        if (projectile.special === "bomb") {
-          startBombFuse(projectile, target);
-          break;
+        hitTarget = target;
+        if (projectile.special !== "bomb") {
+          awardPoints(target.points);
+          scorePopups.push({
+            x: target.x, y: target.y, text: `+${target.points}`,
+            age: 0, lifetime: 1100,
+          });
+          targets.splice(j, 1);
+          handleProjectileHit(projectile, target);
+          if (projectile.special === "split") projectile.removeOnHit = true;
         }
-        awardPoints(target.points);
-        scorePopups.push({
-          x: target.x,
-          y: target.y,
-          text: `+${target.points}`,
-          age: 0,
-          lifetime: 1100,
-        });
-        targets.splice(i, 1);
-        handleProjectileHit(projectile, target);
-        if (projectile.special === "split") projectile.removeOnHit = true;
         break;
       }
     }
-  }
 
-  for (let i = projectiles.length - 1; i >= 0; i--) {
-    const p = projectiles[i];
-    if (p.removeOnHit) { projectiles.splice(i, 1); continue; }
-    // Keep projectiles that travel above the top edge so gravity can bring
-    // them back into play; still remove shots that leave any other boundary.
-    if (p.x < -50 || p.x > canvas.width + 50 || p.y > canvas.height + 50) {
+    if (hitTarget && projectile.special === "bomb") {
+      // The bomb itself never damages its impact target. Remove it first,
+      // then apply the explosion's one-time area hitbox.
+      const blast = { x: projectile.x, y: projectile.y, tier: projectile.tier };
+      projectiles.splice(i, 1);
+      detonateBomb(blast);
+      continue;
+    }
+    if (projectile.removeOnHit || projectile.x < -50 ||
+        projectile.x > canvas.width + 50 || projectile.y > canvas.height + 50) {
       projectiles.splice(i, 1);
     }
   }
@@ -453,29 +449,7 @@ function handleProjectileHit(projectile, hitTarget) {
   }
 }
 
-function startBombFuse(projectile, target) {
-  projectile.fusing = true;
-  projectile.fuseAge = 0;
-  projectile.fuseDuration = 0.5;
-  projectile.vx *= 0.18;
-  projectile.vy = -Math.max(150, Math.abs(projectile.vy) * 0.28 + 135);
-  projectile.targetHit = target;
-  projectile.x += projectile.vx * 0.025;
-  projectile.y -= 3;
-  for (let i = 0; i < 2; i++) spawnSmoke(projectile.x, projectile.y, (Math.random() - 0.5) * 45, -15 - Math.random() * 25, "impact");
-}
-
-function updateBombFuse(projectile, dt) {
-  projectile.fuseAge += dt;
-  projectile.x += projectile.vx * dt;
-  projectile.y += projectile.vy * dt + 0.5 * GRAVITY * dt * dt;
-  projectile.vy += GRAVITY * dt;
-  projectile.vx *= Math.pow(0.12, dt);
-  if (projectile.fuseAge >= projectile.fuseDuration) detonateBomb(projectile);
-}
-
 function detonateBomb(projectile) {
-  projectile.removeOnHit = true;
   const tier = projectile.tier;
   const frameCount = tier >= 2 ? 10 : 9;
   const explosionImage = explosionSheets[tier >= 2 ? 1 : 0];
@@ -630,20 +604,7 @@ function drawScene(barrel, base) {
     ctx.translate(projectile.x, projectile.y);
     const angle = Math.atan2(projectile.vy, projectile.vx);
     ctx.rotate(angle);
-    if (projectile.special === "bomb") {
-      const progress = projectile.fusing ? Math.min(1, projectile.fuseAge / projectile.fuseDuration) : 0;
-      ctx.scale(1 + progress * 0.48, 1 + progress * 0.48);
-    }
     ctx.drawImage(projectile.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
-    if (projectile.special === "bomb" && projectile.fusing) {
-      // Source-atop tints every opaque pixel, including the black bomb art.
-      // Unlike a hue filter, this makes the red warning build progressively.
-      const tintStrength = 0.08 + progress * 0.82;
-      ctx.globalCompositeOperation = "source-atop";
-      ctx.fillStyle = `rgba(255, 18, 12, ${tintStrength})`;
-      ctx.fillRect(-drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
-      ctx.globalCompositeOperation = "source-over";
-    }
     if (projectile.special === "bomb" && fuseSprite) {
       const fw=fuseSprite.naturalWidth*SPRITE_SCALE,fh=fuseSprite.naturalHeight*SPRITE_SCALE;
       ctx.filter="none";
