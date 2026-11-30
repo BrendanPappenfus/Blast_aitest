@@ -42,6 +42,10 @@ let gameOver = false;
 let gameStarted = false;
 let endlessMode = false;
 let pauseMenuOpen = false;
+let devMenuOpen = false;
+let devMenuScroll = 0;
+let devMenuReturnPauseMenu = false;
+let devMenuReturnGamePaused = false;
 let upgradeScroll = 0;
 let upgradeChoices = [];
 let selectedUpgradeIndex = null;
@@ -166,6 +170,12 @@ async function startGame() {
       if (event.pointerType === "mouse" && event.button !== 0) return;
       const point = getCanvasPoint(event);
 
+      if (devMenuOpen) {
+        event.preventDefault();
+        handleDevMenuClick(point);
+        return;
+      }
+
       if (gameStarted && !gameOver && !gamePaused && !pauseMenuOpen &&
           point.x >= canvas.width - 62 && point.y >= 65 && point.y <= 118) {
         event.preventDefault();
@@ -230,6 +240,14 @@ async function startGame() {
     }
 
     canvas.addEventListener("wheel", (event) => {
+      if (devMenuOpen) {
+        event.preventDefault();
+        devMenuScroll = Math.max(0, Math.min(
+          Math.max(0, UPGRADE_DEFINITIONS.length * 42 - 286),
+          devMenuScroll + Math.sign(event.deltaY) * 55
+        ));
+        return;
+      }
       if (!pauseMenuOpen) return;
       event.preventDefault();
       upgradeScroll = Math.max(0, Math.min(
@@ -239,7 +257,13 @@ async function startGame() {
     }, { passive: false });
 
     window.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && gameStarted && !gameOver) {
+      if (event.shiftKey && event.key.toLowerCase() === "l" && gameStarted && !gameOver && !event.repeat) {
+        event.preventDefault();
+        if (devMenuOpen) closeDevMenu();
+        else openDevMenu();
+        return;
+      }
+      if (event.key === "Escape" && gameStarted && !gameOver && !devMenuOpen) {
         event.preventDefault();
         if (pauseMenuOpen) pauseMenuOpen = false;
         else openPauseMenu();
@@ -341,7 +365,7 @@ function gameLoop(time, barrel, base, targetSprites) {
   lastFrameTime = time;
   screenShakeTime = Math.max(0, screenShakeTime - deltaSeconds);
 
-  if (gameStarted && !gamePaused && !pauseMenuOpen && !gameOver) {
+  if (gameStarted && !gamePaused && !pauseMenuOpen && !devMenuOpen && !gameOver) {
     if (!endlessMode) timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
     if (!endlessMode && timeRemaining <= 0) {
       gameOver = true;
@@ -697,6 +721,7 @@ function drawScene(barrel, base) {
   if (gamePaused && !gameOver) drawUpgradeScreen();
   if (pauseMenuOpen) drawPauseMenu();
   if (gameOver) drawGameOverScreen();
+  if (devMenuOpen) drawDevMenu();
   if (screenShakeTime > 0) ctx.restore();
 }
 
@@ -1149,6 +1174,135 @@ function drawPauseMenu() {
     ctx.font = "12px sans-serif";
     ctx.fillText("Scroll to view all upgrades", 285, 530);
   }
+  ctx.restore();
+}
+
+const DEV_UPGRADE_CONTROLS = [
+  { id: "faster-charge", title: "Faster Charge", get: () => chargeUpgradeLevel, add: () => chargeUpgradeLevel++, remove: () => chargeUpgradeLevel = Math.max(0, chargeUpgradeLevel - 1) },
+  { id: "more-targets", title: "More Targets", get: () => targetSpawnUpgradeLevel, add: () => targetSpawnUpgradeLevel++, remove: () => targetSpawnUpgradeLevel = Math.max(0, targetSpawnUpgradeLevel - 1) },
+  { id: "bigger-cannonballs", title: "Bigger Cannonballs", get: () => cannonballTier, add: () => cannonballTier = Math.min(cannonballSprites.length - 1, cannonballTier + 1), remove: () => cannonballTier = Math.max(0, cannonballTier - 1), format: (value) => ["Small", "Medium", "Large"][value] || "Small" },
+  { id: "rarer-targets", title: "Rarer Targets", get: () => rareTargetUpgradeLevel, add: () => rareTargetUpgradeLevel++, remove: () => rareTargetUpgradeLevel = Math.max(0, rareTargetUpgradeLevel - 1) },
+  { id: "split-shot", title: "Split Shot", get: () => splitShotLevel, add: () => splitShotLevel++, remove: () => splitShotLevel = Math.max(0, splitShotLevel - 1) },
+  { id: "bounce-shot", title: "Bounce Shot", get: () => bounceShotLevel, add: () => bounceShotLevel++, remove: () => bounceShotLevel = Math.max(0, bounceShotLevel - 1) },
+  { id: "bombs", title: "Bombs!", get: () => bombShotLevel, add: () => bombShotLevel++, remove: () => bombShotLevel = Math.max(0, bombShotLevel - 1) },
+  { id: "laser-sight", title: "Laser Sight", get: () => laserSightOwned ? 1 : 0, add: () => laserSightOwned = true, remove: () => laserSightOwned = false },
+];
+
+function openDevMenu() {
+  if (!gameStarted || gameOver || devMenuOpen) return;
+  devMenuReturnPauseMenu = pauseMenuOpen;
+  devMenuReturnGamePaused = gamePaused;
+  chargingSince = null;
+  activePointerId = null;
+  charge = 0;
+  devMenuScroll = 0;
+  devMenuOpen = true;
+}
+
+function closeDevMenu() {
+  if (!devMenuOpen) return;
+  devMenuOpen = false;
+  pauseMenuOpen = devMenuReturnPauseMenu;
+  gamePaused = devMenuReturnGamePaused;
+}
+
+function handleDevMenuClick(point) {
+  const back = { x: canvas.width / 2 - 105, y: 475, w: 210, h: 46 };
+  if (point.x >= back.x && point.x <= back.x + back.w &&
+      point.y >= back.y && point.y <= back.y + back.h) {
+    closeDevMenu();
+    return;
+  }
+
+  const viewport = { x: 115, y: 135, w: 730, h: 300 };
+  if (point.x < viewport.x || point.x > viewport.x + viewport.w ||
+      point.y < viewport.y || point.y > viewport.y + viewport.h) return;
+
+  const rowIndex = Math.floor((point.y - 145 + devMenuScroll) / 42);
+  const upgrade = DEV_UPGRADE_CONTROLS[rowIndex];
+  if (!upgrade) return;
+
+  if (point.x >= 665 && point.x <= 740) upgrade.add();
+  else if (point.x >= 755 && point.x <= 830) upgrade.remove();
+  else return;
+
+  // Refresh the queued preview so changes to size and special-shot odds
+  // are reflected immediately without requiring a restart.
+  nextProjectile = rollNextProjectile();
+}
+
+function drawDevMenu() {
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 15, 24, 0.94)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText("DEVELOPER MENU", canvas.width / 2, 48);
+  ctx.font = "14px sans-serif";
+  ctx.fillStyle = "#cbd3df";
+  ctx.fillText("Add or remove one upgrade at a time · SHIFT + L to close", canvas.width / 2, 82);
+
+  ctx.fillStyle = "#202a38";
+  ctx.fillRect(90, 112, 780, 345);
+  ctx.strokeStyle = "#d9ad3c";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(90, 112, 780, 345);
+
+  ctx.textAlign = "left";
+  ctx.font = "bold 13px sans-serif";
+  ctx.fillStyle = "#aeb9c8";
+  ctx.fillText("UPGRADE", 130, 128);
+  ctx.textAlign = "center";
+  ctx.fillText("CURRENT", 620, 128);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(115, 135, 730, 300);
+  ctx.clip();
+  DEV_UPGRADE_CONTROLS.forEach((upgrade, index) => {
+    const y = 145 + index * 42 - devMenuScroll;
+    if (y < 115 || y > 455) return;
+    ctx.fillStyle = index % 2 === 0 ? "#f0f2f5" : "#e2e7ed";
+    ctx.fillRect(120, y, 720, 36);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#263238";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText(upgrade.title, 138, y + 18);
+
+    const amount = upgrade.get();
+    ctx.textAlign = "center";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText(upgrade.format ? upgrade.format(amount) : String(amount), 620, y + 18);
+
+    ctx.fillStyle = "#238653";
+    ctx.fillRect(665, y + 3, 75, 30);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("+ ADD", 702.5, y + 18);
+
+    ctx.fillStyle = "#a94343";
+    ctx.fillRect(755, y + 3, 75, 30);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("- REMOVE", 792.5, y + 18);
+  });
+  ctx.restore();
+
+  ctx.fillStyle = "#d8dee8";
+  ctx.font = "12px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Scroll to see every upgrade", canvas.width / 2, 452);
+
+  ctx.fillStyle = "#2876a8";
+  ctx.fillRect(canvas.width / 2 - 105, 475, 210, 46);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(canvas.width / 2 - 105, 475, 210, 46);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText("BACK", canvas.width / 2, 498);
   ctx.restore();
 }
 
