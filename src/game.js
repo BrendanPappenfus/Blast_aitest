@@ -68,6 +68,9 @@ let chargingSince = null;
 let activePointerId = null;
 let charge = 0;
 let lastFrameTime = 0;
+let screenShakeTime = 0;
+let screenShakeDuration = 0;
+let screenShakeStrength = 0;
 const projectiles = [];
 const shrapnelPieces = [];
 const smokeParticles = [];
@@ -302,6 +305,7 @@ function fireProjectile(barrel, base, cannonball) {
     image: projectileImage,
     tier: cannonballTier,
     special: specialType,
+    age: 0,
     bouncesUsed: 0,
     canHitTargets: true,
   });
@@ -334,6 +338,7 @@ function rollNextProjectile(tier = cannonballTier) {
 function gameLoop(time, barrel, base, targetSprites) {
   const deltaSeconds = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, 0.04) : 0;
   lastFrameTime = time;
+  screenShakeTime = Math.max(0, screenShakeTime - deltaSeconds);
 
   if (gameStarted && !gamePaused && !pauseMenuOpen && !gameOver) {
     if (!endlessMode) timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
@@ -369,6 +374,7 @@ function updateProjectiles(deltaSeconds) {
   // or create effects; avoid mutating an active for-of iteration.
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const projectile = projectiles[i];
+    projectile.age = (projectile.age || 0) + deltaSeconds;
     const previousX = projectile.x;
     const previousY = projectile.y;
     projectile.x += projectile.vx * deltaSeconds;
@@ -467,7 +473,10 @@ function detonateBomb(projectile) {
       targets.splice(i, 1);
     }
   }
-  explosionEffects.push({x: projectile.x, y: projectile.y, tier, age: 0, frameCount, frameDuration: 0.055, image: explosionImage, hitRadius});
+  explosionEffects.push({x: projectile.x, y: projectile.y, tier, age: 0, frameCount, frameDuration: 0.042, image: explosionImage, hitRadius});
+  screenShakeDuration = 0.24 + tier * 0.07;
+  screenShakeTime = screenShakeDuration;
+  screenShakeStrength = 2.5 + tier * 2.5;
   const ranges = tier === 0 ? [2,3] : tier === 1 ? [3,4] : [4,6];
   const count = ranges[0] + Math.floor(Math.random() * (ranges[1] - ranges[0] + 1));
   for (let i = 0; i < count; i++) {
@@ -501,7 +510,7 @@ function updateExplosionEffects(dt) {
 }
 
 function updateShrapnel(dt) {
-  for(let i=shrapnelPieces.length-1;i>=0;i--){const p=shrapnelPieces[i],px=p.x,py=p.y;p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt+0.5*GRAVITY*0.32*dt*dt;p.vy+=GRAVITY*0.32*dt;p.rotation+=p.spin*dt;if(Math.random()<dt*22)smokeStreaks.push({x:p.x,y:p.y,vx:-p.vx*0.025+(Math.random()-0.5)*8,vy:-p.vy*0.025+(Math.random()-0.5)*8,age:0,lifetime:0.32+Math.random()*0.18,length:5+Math.random()*7});let hit=false;for(let j=targets.length-1;j>=0;j--){const t=targets[j];if(segmentHitsCircle(px,py,p.x,p.y,t.x,t.y,t.radius+5)){awardPoints(t.points);scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});targets.splice(j,1);hit=true;break;}}if(hit||p.age>=p.lifetime||p.x < -40||p.x>canvas.width+40||p.y>canvas.height+40)shrapnelPieces.splice(i,1);}
+  for(let i=shrapnelPieces.length-1;i>=0;i--){const p=shrapnelPieces[i],px=p.x,py=p.y;p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt+0.5*GRAVITY*0.32*dt*dt;p.vy+=GRAVITY*0.32*dt;p.rotation+=p.spin*dt;if(Math.random()<dt*22)smokeStreaks.push({x:p.x,y:p.y,vx:p.vx,vy:p.vy,age:0,lifetime:0.32+Math.random()*0.18,length:7+Math.random()*9});let hit=false;for(let j=targets.length-1;j>=0;j--){const t=targets[j];if(segmentHitsCircle(px,py,p.x,p.y,t.x,t.y,t.radius+5)){awardPoints(t.points);scorePopups.push({x:t.x,y:t.y,text:`+${t.points}`,age:0,lifetime:1100});targets.splice(j,1);hit=true;break;}}if(hit||p.age>=p.lifetime||p.x < -40||p.x>canvas.width+40||p.y>canvas.height+40)shrapnelPieces.splice(i,1);}
 }
 
 function segmentHitsCircle(x1, y1, x2, y2, cx, cy, radius) {
@@ -583,6 +592,11 @@ function drawScene(barrel, base) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
+  if (screenShakeTime > 0) {
+    const amplitude = screenShakeStrength * (screenShakeTime / screenShakeDuration);
+    ctx.save();
+    ctx.translate((Math.random() - 0.5) * amplitude * 2, (Math.random() - 0.5) * amplitude * 2);
+  }
 
   // Draw aiming guides first so they sit beneath targets, projectiles, and cannon art.
   drawTrajectoryGuides(barrel, base);
@@ -604,13 +618,20 @@ function drawScene(barrel, base) {
     ctx.translate(projectile.x, projectile.y);
     const angle = Math.atan2(projectile.vy, projectile.vx);
     ctx.rotate(angle);
+    if (projectile.special === "bomb") {
+      const glowProgress = Math.min(1, (projectile.age || 0) / 1.1);
+      const swell = 1 + glowProgress * 0.22;
+      ctx.scale(swell, swell);
+      ctx.shadowColor = `rgba(255, 42, 18, ${0.18 + glowProgress * 0.62})`;
+      ctx.shadowBlur = 3 + glowProgress * 13;
+    }
     ctx.drawImage(projectile.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     if (projectile.special === "bomb" && fuseSprite) {
       const fw=fuseSprite.naturalWidth*SPRITE_SCALE,fh=fuseSprite.naturalHeight*SPRITE_SCALE;
       ctx.filter="none";
       ctx.drawImage(fuseSprite,-drawWidth*0.38,drawHeight*0.12,fw,fh);
       const ex=-drawWidth*0.38+fw*0.9,ey=drawHeight*0.12-fh*0.15;
-      if(emberSheet){ctx.drawImage(emberSheet,0,0,3,4,ex-4,ey-4,12,16);}
+      if(emberSheet){ctx.save();ctx.shadowColor="#ff8a18";ctx.shadowBlur=18;ctx.drawImage(emberSheet,0,0,3,4,ex-4,ey-4,12,16);ctx.restore();}
       if(Math.random()<0.9)emberParticles.push({x:projectile.x+Math.cos(angle)*ex-Math.sin(angle)*ey,y:projectile.y+Math.sin(angle)*ex+Math.cos(angle)*ey,vx:(Math.random()-0.5)*22-Math.cos(angle)*18,vy:(Math.random()-0.5)*22-Math.sin(angle)*18,age:0,lifetime:0.2+Math.random()*0.15});
       ctx.fillStyle="#ffb52e";ctx.globalAlpha=0.8;ctx.beginPath();ctx.arc(ex,ey,2+Math.random()*1.5,0,Math.PI*2);ctx.fill();
       if(Math.random()<0.8)spawnSmoke(projectile.x+Math.cos(angle)*ex-Math.sin(angle)*ey,projectile.y+Math.sin(angle)*ex+Math.cos(angle)*ey,(Math.random()-0.5)*18,-12-Math.random()*16,"trail");
@@ -629,12 +650,13 @@ function drawScene(barrel, base) {
   if (gamePaused && !gameOver) drawUpgradeScreen();
   if (pauseMenuOpen) drawPauseMenu();
   if (gameOver) drawGameOverScreen();
+  if (screenShakeTime > 0) ctx.restore();
 }
 
 function drawSmokeParticles() {
   if(!smokeSheet)return;
   for(const p of smokeParticles){const fw=16,fh=16,col=p.frame%5,row=Math.floor(p.frame/5),progress=p.age/p.lifetime,size=fw*SPRITE_SCALE*p.size*(0.8+progress*0.4);ctx.save();ctx.globalAlpha=(1-progress)*0.55;ctx.drawImage(smokeSheet,col*fw,row*fh,fw,fh,p.x-size/2,p.y-size/2,size,size);ctx.restore();}
-  for(const p of smokeStreaks){const fade=1-p.age/p.lifetime;ctx.save();ctx.globalAlpha=fade*0.72;ctx.strokeStyle="#171717";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*0.04-p.length,p.y-p.vy*0.04);ctx.stroke();ctx.restore();}
+  for(const p of smokeStreaks){const fade=1-p.age/p.lifetime,speed=Math.hypot(p.vx,p.vy)||1,ux=p.vx/speed,uy=p.vy/speed;ctx.save();ctx.globalAlpha=fade*0.72;ctx.strokeStyle="#171717";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-ux*p.length,p.y-uy*p.length);ctx.stroke();ctx.restore();}
   if(emberSheet)for(const p of emberParticles){const fade=1-p.age/p.lifetime;ctx.save();ctx.globalAlpha=fade;ctx.drawImage(emberSheet,0,7,3,3,p.x-3,p.y-3,6,6);ctx.restore();}
 }
 function drawShrapnel() {
@@ -642,7 +664,22 @@ function drawShrapnel() {
   for(const p of shrapnelPieces){const fw=5,fh=6,x=p.imageIndex*5,w=fw*SPRITE_SCALE,h=fh*SPRITE_SCALE;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation);ctx.globalAlpha=1-p.age/p.lifetime;ctx.drawImage(shrapnelSheet,x,0,fw,fh,-w/2,-h/2,w,h);ctx.restore();}
 }
 function drawExplosions() {
-  for(const e of explosionEffects){const image=e.image,frame=Math.min(e.frameCount-1,Math.floor(e.age/e.frameDuration)),fw=image.naturalWidth,fh=image.naturalHeight/e.frameCount,scale=SPRITE_SCALE*(e.tier===0?1.1:e.tier===1?1.45:1.9);ctx.save();ctx.globalAlpha=Math.min(1,(e.frameCount*e.frameDuration-e.age)/0.08);ctx.drawImage(image,0,frame*fh,fw,fh,e.x-fw*scale/2,e.y-fh*scale/2,fw*scale,fh*scale);ctx.restore();}
+  for (const e of explosionEffects) {
+    const image = e.image;
+    const frame = Math.min(e.frameCount - 1, Math.floor(e.age / e.frameDuration));
+    const fw = image.naturalWidth;
+    const fh = Math.floor(image.naturalHeight / e.frameCount);
+    const scale = SPRITE_SCALE * (e.tier === 0 ? 1.1 : e.tier === 1 ? 1.45 : 1.9);
+    const dw = Math.round(fw * scale), dh = Math.round(fh * scale);
+    const dx = Math.round(e.x - dw / 2), dy = Math.round(e.y - dh / 2);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (e.frameCount * e.frameDuration - e.age) / 0.06);
+    ctx.shadowColor = "rgba(255, 112, 24, 0.9)";
+    ctx.shadowBlur = 16 + e.tier * 7;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, 0, frame * fh, fw, fh, dx, dy, dw, dh);
+    ctx.restore();
+  }
 }
 
 function drawTarget(target) {
@@ -655,6 +692,10 @@ function drawTarget(target) {
 
   ctx.save();
   ctx.globalAlpha = fade;
+  if (target.type === "gold") {
+    ctx.shadowColor = "rgba(255, 190, 35, 0.95)";
+    ctx.shadowBlur = 13;
+  }
   ctx.translate(target.x, target.y);
   ctx.scale(pulse, pulse);
   ctx.imageSmoothingEnabled = false;
@@ -1125,6 +1166,9 @@ function resetRunState() {
   explosionEffects.length = 0;
   emberParticles.length = 0;
   smokeStreaks.length = 0;
+  screenShakeTime = 0;
+  screenShakeDuration = 0;
+  screenShakeStrength = 0;
   scorePopups = [];
   nextTargetSpawn = 0;
   chargingSince = null;
