@@ -1,4 +1,4 @@
-# Cannon Game
+# Blast!!
 
 A small browser-based cannon-and-target game.
 
