@@ -1,7 +1,9 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
+const gameShell = document.querySelector(".game-shell");
+let largeDisplayMode = false;
 
-const VERSION = "0.3.17";
+const VERSION = "0.3.18";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -203,6 +205,14 @@ async function startGame() {
         return;
       }
 
+      if ((!gameStarted && !gameOver) || pauseMenuOpen) {
+        if (isDisplaySizeButton(point)) {
+          event.preventDefault();
+          toggleDisplaySize();
+          return;
+        }
+      }
+
       if (gameStarted && !gameOver && !gamePaused && !pauseMenuOpen &&
           point.x >= canvas.width - 45 && point.y >= 66 && point.y <= 110) {
         event.preventDefault();
@@ -307,6 +317,33 @@ async function startGame() {
   } catch (error) {
     console.error(error);
   }
+}
+
+
+function toggleDisplaySize() {
+  largeDisplayMode = !largeDisplayMode;
+  gameShell.classList.toggle("display-large", largeDisplayMode);
+}
+
+function isDisplaySizeButton(point) {
+  return point.x >= canvas.width - 54 && point.x <= canvas.width - 10 &&
+    point.y >= 10 && point.y <= 48;
+}
+
+function drawDisplaySizeButton() {
+  const x = canvas.width - 54, y = 10, w = 44, h = 38;
+  ctx.save();
+  ctx.fillStyle = "rgba(30, 24, 28, 0.88)";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#f6d58a";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.fillStyle = "#fff4c5";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText(largeDisplayMode ? "1X" : "2X", x + w / 2, y + h / 2);
+  ctx.restore();
 }
 
 function getCanvasPoint(event) {
@@ -1241,6 +1278,7 @@ function drawPauseMenu() {
   ctx.textBaseline = "middle";
   ctx.font = "bold 34px sans-serif";
   ctx.fillText("PAUSED", canvas.width / 2, 66);
+  drawDisplaySizeButton();
 
   const buttons = [
     { y: 150, label: "RESUME" },
@@ -1437,6 +1475,7 @@ function drawStartScreen() {
   ctx.textBaseline = "middle";
   ctx.font = "bold 38px sans-serif";
   ctx.fillText("Blast!!", canvas.width / 2, 220);
+  drawDisplaySizeButton();
   ctx.font = "18px sans-serif";
   ctx.fillText("Choose your game mode", canvas.width / 2, 270);
   ctx.fillStyle = "#238653";
