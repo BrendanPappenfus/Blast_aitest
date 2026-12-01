@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.14";
+const VERSION = "0.3.15";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -935,7 +935,7 @@ function drawScore() {
   if (timePauseSprite) {
     const w = timePauseSprite.naturalWidth * SPRITE_SCALE;
     const h = timePauseSprite.naturalHeight * SPRITE_SCALE;
-    const panelY = 33; // move the timer plaque down 21 screen pixels
+    const panelY = 12; // restore plaque; text remains at its adjusted position
     ctx.drawImage(timePauseSprite, canvas.width-w-6, panelY, w, h);
   }
   if (!endlessMode) {
