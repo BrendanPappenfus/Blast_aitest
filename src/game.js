@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.10";
+const VERSION = "0.3.11";
 const SPRITE_SCALE = 3;
 const player = {
   x: 110,
@@ -61,7 +61,7 @@ let laserSightOwned = false;
 let laserSightSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
-let expBarSprite = null, nextChargePanelSprite = null, scoreWindowSprite = null, timePauseSprite = null;
+let expBarSprite = null, nextChargeWindowSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
@@ -113,7 +113,9 @@ const laserSightPath = "public/assets/sprites/cannon/upgrades/laser-sight_scope0
 const comboFontPath = "public/assets/sprites/UI/Combo_txtfont.png";
 const timeScoreFontPath = "public/assets/sprites/UI/timescore_txtfont.png";
 const expBarPath = "public/assets/sprites/UI/exp_bar.png";
-const nextChargePanelPath = "public/assets/sprites/UI/next_chargebar.png";
+const nextChargeWindowPath = "public/assets/sprites/UI/next_chargewindow.png";
+const chargeBarOrangePath = "public/assets/sprites/UI/chargebar_orange.png";
+const chargeBarRedPath = "public/assets/sprites/UI/chargebar_red.png";
 const scoreWindowPath = "public/assets/sprites/UI/score_window.png";
 const timePausePath = "public/assets/sprites/UI/timepause_drpdown.png";
 const cannonballPaths = [
@@ -146,7 +148,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargePanel, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
@@ -154,7 +156,8 @@ async function startGame() {
       loadSprite(smokePath), ...explosionPaths.map(loadSprite),
       loadSprite(comboFontPath),
       loadSprite(timeScoreFontPath),
-      loadSprite(expBarPath), loadSprite(nextChargePanelPath),
+      loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
+      loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
       loadSprite(scoreWindowPath), loadSprite(timePausePath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
@@ -165,7 +168,8 @@ async function startGame() {
     laserSightSprite = laserSight;
     comboFontSprite = comboFont;
     timeScoreFontSprite = timeScoreFont;
-    expBarSprite = expBar; nextChargePanelSprite = nextChargePanel;
+    expBarSprite = expBar; nextChargeWindowSprite = nextChargeWindow;
+    chargeBarOrangeSprite = chargeBarOrange; chargeBarRedSprite = chargeBarRed;
     scoreWindowSprite = scoreWindow; timePauseSprite = timePause;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
@@ -865,26 +869,42 @@ function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "lef
   }
   ctx.restore();
 }
+function drawTimeScoreText(value, centerX, centerY) {
+  if (!timeScoreFontSprite) return;
+  const scale = SPRITE_SCALE;
+  const sourceY = 3, sourceHeight = 10;
+  const glyphs = [...String(value)].map(character => TIMESCORE_GLYPHS[character]).filter(Boolean);
+  if (!glyphs.length) return;
+  const width = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
+    Math.max(0, glyphs.length - 1) * 3 * scale;
+  let x = Math.round(centerX - width / 2);
+  const y = Math.round(centerY - sourceHeight * scale / 2);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (const [sourceX, sourceWidth] of glyphs) {
+    ctx.drawImage(timeScoreFontSprite, sourceX, sourceY, sourceWidth, sourceHeight,
+      x, y, sourceWidth * scale, sourceHeight * scale);
+    x += (sourceWidth + 3) * scale;
+  }
+  ctx.restore();
+}
 function drawScore() {
   const pw = scoreWindowSprite ? scoreWindowSprite.naturalWidth * SPRITE_SCALE : 243;
   const ph = scoreWindowSprite ? scoreWindowSprite.naturalHeight * SPRITE_SCALE : 42;
   const px = Math.round((canvas.width - pw) / 2);
-  const panelY = 15; // one source pixel below the experience frame
+  const panelY = 3; // one original-art pixel below the top experience strip
   if (scoreWindowSprite) ctx.drawImage(scoreWindowSprite, px, panelY, pw, ph);
-  const chars = [...String(score)].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
-  const tw = chars.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,chars.length-1)*9;
-  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, px + (pw-tw)/2, panelY+48, "left");
+  drawTimeScoreText(score, px + pw / 2, panelY + ph / 2);
   if (timePauseSprite) {
     const w = timePauseSprite.naturalWidth * SPRITE_SCALE;
     const h = timePauseSprite.naturalHeight * SPRITE_SCALE;
-    const panelY = 12; // flush with the lower edge of the experience bar
+    const panelY = 12; // preserve the already-correct panel position
     ctx.drawImage(timePauseSprite, canvas.width-w, panelY, w, h);
   }
   if (!endlessMode) {
-    const t = formatTime(timeRemaining);
-    const gs = [...t].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
-    const twTime = gs.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,gs.length-1)*9;
-    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, t, canvas.width-58-twTime/2, 72, "left");
+    const timerCenterX = canvas.width - (timePauseSprite ? timePauseSprite.naturalWidth * SPRITE_SCALE / 2 : 58);
+    const timerCenterY = 12 + 18;
+    drawTimeScoreText(formatTime(timeRemaining), timerCenterX, timerCenterY);
   } else {
     ctx.fillStyle="#21130f"; ctx.font="bold 12px monospace"; ctx.textAlign="center";
     ctx.fillText("ENDLESS",canvas.width-58,60);
@@ -1626,26 +1646,26 @@ function drawPlayer(barrel, base) {
 }
 
 function drawChargeMeter(base) {
-  const panelX = 0;
-  const panelY = canvas.height - 96;
-  if (nextChargePanelSprite) {
-    // Fixed lower section of the sheet is the assembled NEXT / PWR panel.
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(nextChargePanelSprite, 0, 32, 100, 32, panelX, panelY, 300, 96);
-  }
-  // The charge strip is a separate native-size sprite, placed to the right of NEXT.
+  const windowX = 0;
+  const windowY = canvas.height - 28 * SPRITE_SCALE;
   const fill = Math.max(0, Math.min(1, charge));
-  const barX = 75;
-  const barY = canvas.height - 76; // three pixels lower than the previous placement
-  const barW = 180, barH = 36;
-  if (nextChargePanelSprite) {
-    const sourceY = fill >= 1 ? 0 : 14;
+  const barX = windowX + 24 * SPRITE_SCALE;
+  const barY = windowY + 9 * SPRITE_SCALE;
+  const barW = 61 * SPRITE_SCALE, barH = 9 * SPRITE_SCALE;
+  const barSprite = fill >= 1 ? chargeBarRedSprite : chargeBarOrangeSprite;
+  if (barSprite) {
     ctx.save();
     ctx.beginPath(); ctx.rect(barX, barY, barW * fill, barH); ctx.clip();
     ctx.imageSmoothingEnabled = false;
-    // Full 60x12 source strip is drawn at its exact 3x pixel scale.
-    ctx.drawImage(nextChargePanelSprite, 0, sourceY, 60, 12, barX, barY, barW, barH);
+    ctx.drawImage(barSprite, barX, barY, barW, barH);
     ctx.restore();
+  }
+  // Window is layered over the bar so its frame and track edges remain intact.
+  if (nextChargeWindowSprite) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(nextChargeWindowSprite, windowX, windowY,
+      nextChargeWindowSprite.naturalWidth * SPRITE_SCALE,
+      nextChargeWindowSprite.naturalHeight * SPRITE_SCALE);
   }
   const previewX = 12, previewY = canvas.height - 90, previewSize = 60;
   if (nextProjectile.image) {
