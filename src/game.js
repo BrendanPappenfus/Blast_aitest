@@ -1,11 +1,11 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.12";
+const VERSION = "0.3.13";
 const SPRITE_SCALE = 3;
 const player = {
-  x: 110,
-  y: 300,
+  x: 99,
+  y: 318,
 };
 
 // The barrel's circular pivot collar is centered 42 px from its left edge
@@ -899,10 +899,10 @@ function drawScore() {
     const w = timePauseSprite.naturalWidth * SPRITE_SCALE;
     const h = timePauseSprite.naturalHeight * SPRITE_SCALE;
     const panelY = 12; // preserve the already-correct panel position
-    ctx.drawImage(timePauseSprite, canvas.width-w, panelY, w, h);
+    ctx.drawImage(timePauseSprite, canvas.width-w-6, panelY, w, h);
   }
   if (!endlessMode) {
-    const timerCenterX = canvas.width - (timePauseSprite ? timePauseSprite.naturalWidth * SPRITE_SCALE / 2 : 58);
+    const timerCenterX = canvas.width - 6 - (timePauseSprite ? timePauseSprite.naturalWidth * SPRITE_SCALE / 2 : 58);
     const timerCenterY = 12 + 18;
     drawTimeScoreText(formatTime(timeRemaining), timerCenterX, timerCenterY);
   } else {
@@ -1533,7 +1533,7 @@ function drawComboCounter() {
     ctx.restore();
   }
   drawBitmapText(comboFontSprite, COMBO_GLYPHS, "x" + currentComboHits,
-    canvas.width - 24, canvas.height - 5, "right");
+    canvas.width - 15, canvas.height - 15, "right");
 }
 function drawScorePopups() {
   for (const popup of scorePopups) {
@@ -1646,10 +1646,12 @@ function drawPlayer(barrel, base) {
 }
 
 function drawChargeMeter(base) {
-  const windowX = 10;
-  const windowY = canvas.height - 30 * SPRITE_SCALE;
+  const windowX = 12;
+  const windowHeight = nextChargeWindowSprite ? nextChargeWindowSprite.naturalHeight * SPRITE_SCALE : 84;
+  const windowWidth = nextChargeWindowSprite ? nextChargeWindowSprite.naturalWidth * SPRITE_SCALE : 252;
+  const windowY = canvas.height - 12 - windowHeight;
   const fill = Math.max(0, Math.min(1, charge));
-  // Reference layout: window at x=10/y=450; bar begins at x=76/y=468.
+  // Keep the bar anchored to the window at the same relative offset as before.
   const barX = windowX + 22 * SPRITE_SCALE;
   const barY = windowY + 6 * SPRITE_SCALE;
   const barW = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalWidth * SPRITE_SCALE : 61 * SPRITE_SCALE;
@@ -1664,19 +1666,21 @@ function drawChargeMeter(base) {
     ctx.drawImage(barSprite, barX, barY, barW, barH);
     ctx.restore();
   }
-  // Draw the complete window on top of the charge strip.
+  // The window is layered above the bar; both retain native 3x pixel sizing.
   if (nextChargeWindowSprite) {
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(nextChargeWindowSprite, windowX, windowY,
-      nextChargeWindowSprite.naturalWidth * SPRITE_SCALE,
-      nextChargeWindowSprite.naturalHeight * SPRITE_SCALE);
+    ctx.drawImage(nextChargeWindowSprite, windowX, windowY, windowWidth, windowHeight);
   }
-  const previewX = 12, previewY = canvas.height - 90, previewSize = 60;
+  // Center the cannonball in the dedicated left-hand NEXT compartment.
   if (nextProjectile.image) {
+    const previewCenterX = windowX + 14 * SPRITE_SCALE;
+    const previewCenterY = windowY + 14 * SPRITE_SCALE;
+    const previewSize = 72;
     const w = nextProjectile.image.naturalWidth * SPRITE_SCALE;
     const h = nextProjectile.image.naturalHeight * SPRITE_SCALE;
     const fit = Math.min(1, (previewSize - 8) / Math.max(w, h));
-    ctx.drawImage(nextProjectile.image, previewX + (previewSize-w*fit)/2, previewY + (previewSize-h*fit)/2, w*fit, h*fit);
+    ctx.drawImage(nextProjectile.image,
+      previewCenterX - w * fit / 2, previewCenterY - h * fit / 2, w * fit, h * fit);
   }
 }
 startGame();
