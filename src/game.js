@@ -1,9 +1,11 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
+// Keep every sprite draw on nearest-neighbor sampling for crisp pixel edges.
+ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.23";
+const VERSION = "0.3.24";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
