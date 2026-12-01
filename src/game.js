@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.27";
+const VERSION = "0.3.28";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -815,6 +815,12 @@ function drawScrollingBackground() {
   if (skyScrollSprite) {
     const height = skyScrollSprite.naturalHeight * SPRITE_SCALE;
     drawTiledBackgroundLayer(skyScrollSprite, skyScrollRenderOffset, 0);
+  }
+  if (sunSprite) {
+    // The sun is a fixed sky decoration; it deliberately does not share scroll offsets.
+    ctx.drawImage(sunSprite, 327, 27,
+      sunSprite.naturalWidth * SPRITE_SCALE,
+      sunSprite.naturalHeight * SPRITE_SCALE);
   }
   if (cloudsScrollSprite) {
     const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
