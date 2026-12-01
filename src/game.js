@@ -3,7 +3,7 @@ const ctx = canvas.getContext("2d");
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.22";
+const VERSION = "0.3.23";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -86,6 +86,12 @@ let chargingSince = null;
 let activePointerId = null;
 let charge = 0;
 let lastFrameTime = 0;
+let skyScrollOffset = 0;
+let cloudsScrollOffset = 0;
+let oceanScrollOffset = 0;
+const SKY_SCROLL_SPEED = 0.65;
+const CLOUDS_SCROLL_SPEED = 18;
+const OCEAN_SCROLL_SPEED = 6;
 let screenShakeTime = 0;
 let screenShakeDuration = 0;
 let screenShakeStrength = 0;
@@ -463,6 +469,7 @@ function gameLoop(time, barrel, base, targetSprites) {
   screenShakeTime = Math.max(0, screenShakeTime - deltaSeconds);
 
   if (gameStarted && !gamePaused && !pauseMenuOpen && !devMenuOpen && !gameOver) {
+    updateScrollingBackground(deltaSeconds);
     if (!endlessMode) timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
     if (!endlessMode && timeRemaining <= 0) {
       gameOver = true;
@@ -762,28 +769,51 @@ function spawnTarget(time, targetSprites) {
   });
 }
 
+function drawTiledBackgroundLayer(sprite, offset, y) {
+  if (!sprite) return;
+  const width = sprite.naturalWidth * SPRITE_SCALE;
+  const height = sprite.naturalHeight * SPRITE_SCALE;
+  if (!width || !height) return;
+  const normalizedOffset = ((offset % width) + width) % width;
+  // Draw enough adjacent copies to cover the canvas with no gap at the loop point.
+  for (let x = -normalizedOffset; x < canvas.width; x += width) {
+    ctx.drawImage(sprite, x, y, width, height);
+  }
+}
+
+function updateScrollingBackground(deltaSeconds) {
+  if (skyScrollSprite) {
+    const width = skyScrollSprite.naturalWidth * SPRITE_SCALE;
+    skyScrollOffset = (skyScrollOffset + SKY_SCROLL_SPEED * deltaSeconds) % width;
+  }
+  if (cloudsScrollSprite) {
+    const width = cloudsScrollSprite.naturalWidth * SPRITE_SCALE;
+    cloudsScrollOffset = (cloudsScrollOffset + CLOUDS_SCROLL_SPEED * deltaSeconds) % width;
+  }
+  if (oceanScrollSprite) {
+    const width = oceanScrollSprite.naturalWidth * SPRITE_SCALE;
+    oceanScrollOffset = (oceanScrollOffset + OCEAN_SCROLL_SPEED * deltaSeconds) % width;
+  }
+}
+
 function drawScrollingBackground() {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (skyScrollSprite) {
-    ctx.drawImage(skyScrollSprite, 0, 0,
-      skyScrollSprite.naturalWidth * SPRITE_SCALE,
-      skyScrollSprite.naturalHeight * SPRITE_SCALE);
+    const height = skyScrollSprite.naturalHeight * SPRITE_SCALE;
+    drawTiledBackgroundLayer(skyScrollSprite, skyScrollOffset, 0);
   }
   if (cloudsScrollSprite) {
-    const width = cloudsScrollSprite.naturalWidth * SPRITE_SCALE;
     const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(cloudsScrollSprite, 0, canvas.height - 189 - height, width, height);
+    drawTiledBackgroundLayer(cloudsScrollSprite, cloudsScrollOffset, canvas.height - 189 - height);
   }
   if (oceanScrollSprite) {
-    const width = oceanScrollSprite.naturalWidth * SPRITE_SCALE;
     const height = oceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(oceanScrollSprite, 0, canvas.height - height, width, height);
+    drawTiledBackgroundLayer(oceanScrollSprite, oceanScrollOffset, canvas.height - height);
   }
   if (bottomOceanScrollSprite) {
-    const width = bottomOceanScrollSprite.naturalWidth * SPRITE_SCALE;
     const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(bottomOceanScrollSprite, 0, canvas.height - height, width, height);
+    drawTiledBackgroundLayer(bottomOceanScrollSprite, oceanScrollOffset, canvas.height - height);
   }
   ctx.restore();
 }
