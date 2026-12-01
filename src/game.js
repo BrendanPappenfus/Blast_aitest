@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.28";
+const VERSION = "0.3.29";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -65,6 +65,10 @@ let laserSightOwned = false;
 let laserSightSprite = null;
 let skyScrollSprite = null;
 let sunSprite = null;
+let wavesSprite = null;
+let horizonObjectsSheet = null;
+let horizonObjects = [];
+let horizonSpawnTimer = 15;
 let cloudsScrollSprite = null;
 let oceanScrollSprite = null;
 let bottomOceanScrollSprite = null;
@@ -91,6 +95,8 @@ let charge = 0;
 let lastFrameTime = 0;
 let skyScrollOffset = 0;
 let cloudsScrollOffset = 0;
+let wavesScrollOffset = 0;
+let wavesScrollRenderOffset = 0;
 let oceanScrollOffset = 0;
 // Rendered offsets ease toward the time-based targets to absorb frame-time jitter.
 let skyScrollRenderOffset = 0;
@@ -101,6 +107,8 @@ let bottomOceanScrollRenderOffset = 0;
 const SCROLL_SMOOTHING = 18;
 const SKY_SCROLL_SPEED = 0.65;
 const CLOUDS_SCROLL_SPEED = 18;
+const WAVES_SCROLL_SPEED = 12;
+const HORIZON_OBJECT_SCROLL_SPEED = 6;
 const OCEAN_SCROLL_SPEED = 3;
 const BOTTOM_OCEAN_SCROLL_SPEED = 3;
 let screenShakeTime = 0;
@@ -138,6 +146,8 @@ const barrelPath = "public/assets/sprites/cannon/cannon_barrel01.png";
 const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
 const skyScrollPath = "public/assets/sprites/backgrounds/sky_scrollbg01.png";
 const sunPath = "public/assets/sprites/backgrounds/sun01.png";
+const wavesPath = "public/assets/sprites/backgrounds/waves_scroll01.png";
+const horizonObjectsPath = "public/assets/sprites/backgrounds/bg_horizon_obj.png";
 const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
 const oceanScrollPath = "public/assets/sprites/backgrounds/ocean_scrollbg01.png";
 const bottomOceanScrollPath = "public/assets/sprites/backgrounds/bottom_ocean_scrollbg_01.png";
@@ -184,12 +194,13 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
       loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
       loadSprite(oceanScrollPath), loadSprite(bottomOceanScrollPath),
+      loadSprite(wavesPath), loadSprite(horizonObjectsPath),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
@@ -211,6 +222,8 @@ async function startGame() {
     cloudsScrollSprite = cloudsScroll;
     oceanScrollSprite = oceanScroll;
     bottomOceanScrollSprite = bottomOceanScroll;
+    wavesSprite = waves;
+    horizonObjectsSheet = horizonSheet;
     shipBackSprite = shipBack;
     shipRailingSprite = shipRailing;
     sailbarSprite = sailbar;
@@ -782,6 +795,19 @@ function spawnTarget(time, targetSprites) {
   });
 }
 
+const HORIZON_OBJECT_DEFINITIONS = [
+  { number: 1, sourceX: 0, width: 16 },
+  { number: 2, sourceX: 22, width: 9 },
+  { number: 3, sourceX: 37, width: 8 },
+  { number: 4, sourceX: 51, width: 5 },
+  { number: 5, sourceX: 62, width: 54 },
+  { number: 6, sourceX: 122, width: 14 },
+  { number: 7, sourceX: 142, width: 11 },
+  { number: 8, sourceX: 159, width: 20 },
+  { number: 9, sourceX: 185, width: 17 },
+  { number: 10, sourceX: 208, width: 7 },
+];
+
 function drawTiledBackgroundLayer(sprite, offset, y) {
   if (!sprite) return;
   const width = sprite.naturalWidth * SPRITE_SCALE;
@@ -799,6 +825,7 @@ function updateScrollingBackground(deltaSeconds) {
   if (cloudsScrollSprite) cloudsScrollOffset += CLOUDS_SCROLL_SPEED * deltaSeconds;
   if (oceanScrollSprite) oceanScrollOffset += OCEAN_SCROLL_SPEED * deltaSeconds;
   if (bottomOceanScrollSprite) bottomOceanScrollOffset += BOTTOM_OCEAN_SCROLL_SPEED * deltaSeconds;
+  if (wavesSprite) wavesScrollOffset += WAVES_SCROLL_SPEED * deltaSeconds;
 
   // Frame-rate-independent easing smooths small timing variations without changing
   // each layer's long-term speed or introducing a visible jump at the loop seam.
@@ -807,6 +834,69 @@ function updateScrollingBackground(deltaSeconds) {
   cloudsScrollRenderOffset += (cloudsScrollOffset - cloudsScrollRenderOffset) * blend;
   oceanScrollRenderOffset += (oceanScrollOffset - oceanScrollRenderOffset) * blend;
   bottomOceanScrollRenderOffset += (bottomOceanScrollOffset - bottomOceanScrollRenderOffset) * blend;
+  wavesScrollRenderOffset += (wavesScrollOffset - wavesScrollRenderOffset) * blend;
+
+  updateHorizonObjects(deltaSeconds);
+}
+
+function createHorizonObject(number, x) {
+  const definition = HORIZON_OBJECT_DEFINITIONS[number - 1];
+  return {
+    number,
+    x,
+    width: definition.width * SPRITE_SCALE,
+    height: horizonObjectsSheet.naturalHeight * SPRITE_SCALE,
+  };
+}
+
+function initializeHorizonObjects() {
+  horizonObjects = [];
+  const count = 2 + Math.floor(Math.random() * 4);
+  const slotWidth = canvas.width / count;
+  for (let i = 0; i < count; i++) {
+    const number = 1 + Math.floor(Math.random() * HORIZON_OBJECT_DEFINITIONS.length);
+    const object = createHorizonObject(number, 0);
+    const slotLeft = i * slotWidth + 6;
+    const slotRight = (i + 1) * slotWidth - object.width - 6;
+    object.x = slotRight >= slotLeft
+      ? slotLeft + Math.random() * (slotRight - slotLeft)
+      : i * slotWidth;
+    horizonObjects.push(object);
+  }
+  horizonObjects.sort((a, b) => a.x - b.x);
+  horizonSpawnTimer = 13 + Math.random() * 4;
+}
+
+function updateHorizonObjects(deltaSeconds) {
+  for (const object of horizonObjects) {
+    object.x -= HORIZON_OBJECT_SCROLL_SPEED * deltaSeconds;
+  }
+  horizonObjects = horizonObjects.filter((object) => object.x + object.width > 0);
+
+  horizonSpawnTimer -= deltaSeconds;
+  if (horizonSpawnTimer <= 0) {
+    const roll = 1 + Math.floor(Math.random() * 15);
+    if (roll <= 10 && horizonObjectsSheet) {
+      const object = createHorizonObject(roll, 0);
+      object.x = canvas.width + object.width;
+      horizonObjects.push(object);
+    }
+    horizonSpawnTimer = 13 + Math.random() * 4;
+  }
+}
+
+function drawHorizonObjects(oceanTopY) {
+  if (!horizonObjectsSheet) return;
+  const spriteHeight = horizonObjectsSheet.naturalHeight;
+  for (const object of horizonObjects) {
+    const definition = HORIZON_OBJECT_DEFINITIONS[object.number - 1];
+    ctx.drawImage(
+      horizonObjectsSheet,
+      definition.sourceX, 0, definition.width, spriteHeight,
+      Math.round(object.x), Math.round(oceanTopY - object.height),
+      object.width, object.height
+    );
+  }
 }
 
 function drawScrollingBackground() {
@@ -833,6 +923,21 @@ function drawScrollingBackground() {
   if (bottomOceanScrollSprite) {
     const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
     drawTiledBackgroundLayer(bottomOceanScrollSprite, bottomOceanScrollRenderOffset, canvas.height - height);
+  }
+  if (wavesSprite) {
+    const width = wavesSprite.naturalWidth * SPRITE_SCALE;
+    const height = wavesSprite.naturalHeight * SPRITE_SCALE;
+    const offset = ((wavesScrollRenderOffset % width) + width) % width;
+    const firstX = 378 - offset;
+    const y = canvas.height - 96 - height;
+    // Keep the initial left edge at x=378; the following copy makes the loop seamless.
+    for (let x = firstX; x < canvas.width; x += width) {
+      ctx.drawImage(wavesSprite, Math.round(x), y, width, height);
+    }
+  }
+  if (oceanScrollSprite) {
+    const oceanTopY = canvas.height - oceanScrollSprite.naturalHeight * SPRITE_SCALE;
+    drawHorizonObjects(oceanTopY);
   }
   ctx.restore();
 }
@@ -1702,6 +1807,7 @@ function resetRunState() {
   activePointerId = null;
   charge = 0;
   nextProjectile = rollNextProjectile();
+  initializeHorizonObjects();
 }
 
 function registerShotHit(shotId) {
