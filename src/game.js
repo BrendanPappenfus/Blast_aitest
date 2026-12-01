@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.26";
+const VERSION = "0.3.27";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -64,6 +64,7 @@ let bombShotLevel = 0;
 let laserSightOwned = false;
 let laserSightSprite = null;
 let skyScrollSprite = null;
+let sunSprite = null;
 let cloudsScrollSprite = null;
 let oceanScrollSprite = null;
 let bottomOceanScrollSprite = null;
@@ -101,7 +102,7 @@ const SCROLL_SMOOTHING = 18;
 const SKY_SCROLL_SPEED = 0.65;
 const CLOUDS_SCROLL_SPEED = 18;
 const OCEAN_SCROLL_SPEED = 3;
-const BOTTOM_OCEAN_SCROLL_SPEED = 6;
+const BOTTOM_OCEAN_SCROLL_SPEED = 3;
 let screenShakeTime = 0;
 let screenShakeDuration = 0;
 let screenShakeStrength = 0;
@@ -136,6 +137,7 @@ function loadSprite(path) {
 const barrelPath = "public/assets/sprites/cannon/cannon_barrel01.png";
 const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
 const skyScrollPath = "public/assets/sprites/backgrounds/sky_scrollbg01.png";
+const sunPath = "public/assets/sprites/backgrounds/sun01.png";
 const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
 const oceanScrollPath = "public/assets/sprites/backgrounds/ocean_scrollbg01.png";
 const bottomOceanScrollPath = "public/assets/sprites/backgrounds/bottom_ocean_scrollbg_01.png";
@@ -182,11 +184,11 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, cloudsScroll, oceanScroll, bottomOceanScroll, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
-      loadSprite(skyScrollPath), loadSprite(cloudsScrollPath),
+      loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
       loadSprite(oceanScrollPath), loadSprite(bottomOceanScrollPath),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
@@ -205,6 +207,7 @@ async function startGame() {
     ]);
     laserSightSprite = laserSight;
     skyScrollSprite = skyScroll;
+    sunSprite = sun;
     cloudsScrollSprite = cloudsScroll;
     oceanScrollSprite = oceanScroll;
     bottomOceanScrollSprite = bottomOceanScroll;
@@ -1856,7 +1859,7 @@ function drawChargeMeter(base) {
   const fill = Math.max(0, Math.min(1, charge));
   // Keep the bar anchored to the window at the same relative offset as before.
   const barX = Math.round(windowX + 22 * SPRITE_SCALE);
-  const barY = Math.round(windowY + 6 * SPRITE_SCALE);
+  const barY = Math.round(windowY + 7 * SPRITE_SCALE);
   const barW = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalWidth * SPRITE_SCALE : 61 * SPRITE_SCALE;
   const barH = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalHeight * SPRITE_SCALE : 9 * SPRITE_SCALE;
   const barSprite = fill >= 1 ? chargeBarRedSprite : chargeBarOrangeSprite;
