@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.24";
+const VERSION = "0.3.25";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -91,6 +91,11 @@ let lastFrameTime = 0;
 let skyScrollOffset = 0;
 let cloudsScrollOffset = 0;
 let oceanScrollOffset = 0;
+// Rendered offsets ease toward the time-based targets to absorb frame-time jitter.
+let skyScrollRenderOffset = 0;
+let cloudsScrollRenderOffset = 0;
+let oceanScrollRenderOffset = 0;
+const SCROLL_SMOOTHING = 18;
 const SKY_SCROLL_SPEED = 0.65;
 const CLOUDS_SCROLL_SPEED = 18;
 const OCEAN_SCROLL_SPEED = 6;
@@ -784,18 +789,16 @@ function drawTiledBackgroundLayer(sprite, offset, y) {
 }
 
 function updateScrollingBackground(deltaSeconds) {
-  if (skyScrollSprite) {
-    const width = skyScrollSprite.naturalWidth * SPRITE_SCALE;
-    skyScrollOffset = (skyScrollOffset + SKY_SCROLL_SPEED * deltaSeconds) % width;
-  }
-  if (cloudsScrollSprite) {
-    const width = cloudsScrollSprite.naturalWidth * SPRITE_SCALE;
-    cloudsScrollOffset = (cloudsScrollOffset + CLOUDS_SCROLL_SPEED * deltaSeconds) % width;
-  }
-  if (oceanScrollSprite) {
-    const width = oceanScrollSprite.naturalWidth * SPRITE_SCALE;
-    oceanScrollOffset = (oceanScrollOffset + OCEAN_SCROLL_SPEED * deltaSeconds) % width;
-  }
+  if (skyScrollSprite) skyScrollOffset += SKY_SCROLL_SPEED * deltaSeconds;
+  if (cloudsScrollSprite) cloudsScrollOffset += CLOUDS_SCROLL_SPEED * deltaSeconds;
+  if (oceanScrollSprite) oceanScrollOffset += OCEAN_SCROLL_SPEED * deltaSeconds;
+
+  // Frame-rate-independent easing smooths small timing variations without changing
+  // each layer's long-term speed or introducing a visible jump at the loop seam.
+  const blend = 1 - Math.exp(-SCROLL_SMOOTHING * deltaSeconds);
+  skyScrollRenderOffset += (skyScrollOffset - skyScrollRenderOffset) * blend;
+  cloudsScrollRenderOffset += (cloudsScrollOffset - cloudsScrollRenderOffset) * blend;
+  oceanScrollRenderOffset += (oceanScrollOffset - oceanScrollRenderOffset) * blend;
 }
 
 function drawScrollingBackground() {
@@ -803,19 +806,19 @@ function drawScrollingBackground() {
   ctx.imageSmoothingEnabled = false;
   if (skyScrollSprite) {
     const height = skyScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(skyScrollSprite, skyScrollOffset, 0);
+    drawTiledBackgroundLayer(skyScrollSprite, skyScrollRenderOffset, 0);
   }
   if (cloudsScrollSprite) {
     const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(cloudsScrollSprite, cloudsScrollOffset, canvas.height - 189 - height);
+    drawTiledBackgroundLayer(cloudsScrollSprite, cloudsScrollRenderOffset, canvas.height - 189 - height);
   }
   if (oceanScrollSprite) {
     const height = oceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(oceanScrollSprite, oceanScrollOffset, canvas.height - height);
+    drawTiledBackgroundLayer(oceanScrollSprite, oceanScrollRenderOffset, canvas.height - height);
   }
   if (bottomOceanScrollSprite) {
     const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(bottomOceanScrollSprite, oceanScrollOffset, canvas.height - height);
+    drawTiledBackgroundLayer(bottomOceanScrollSprite, oceanScrollRenderOffset, canvas.height - height);
   }
   ctx.restore();
 }
