@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.4";
+const VERSION = "0.3.5";
 const SPRITE_SCALE = 3;
 const player = {
   x: 90,
@@ -145,10 +145,10 @@ async function startGame() {
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
-      loadSprite(comboFontPath),
-      loadSprite(timeScoreFontPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
       loadSprite(smokePath), ...explosionPaths.map(loadSprite),
+      loadSprite(comboFontPath),
+      loadSprite(timeScoreFontPath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
@@ -859,12 +859,16 @@ function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "lef
 function drawScore() {
   ctx.save();
   ctx.fillStyle = "rgba(30, 35, 45, 0.82)";
-  ctx.fillRect(canvas.width / 2 - 92, 20, 184, 42);
+  ctx.fillRect(canvas.width / 2 - 92, 12, 184, 58);
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
-  ctx.strokeRect(canvas.width / 2 - 92, 20, 184, 42);
+  ctx.strokeRect(canvas.width / 2 - 92, 12, 184, 58);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 12px sans-serif";
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, canvas.width / 2, 65, "center");
+  ctx.fillText("SCORE", canvas.width / 2 - 80, 40);
+  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, canvas.width / 2 - 25, 65, "left");
   if (endlessMode) {
     ctx.fillStyle = "#263238";
     ctx.font = "bold 17px sans-serif";
