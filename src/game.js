@@ -953,8 +953,8 @@ function updateBirds(dt) {
   if (birdsSpawnTimer <= 0) {
     const roll = 1 + Math.floor(Math.random() * 4);
     if (roll <= 3 && birdsSprite) birds.push(createBird(roll, canvas.width + 1,
-      45 + Math.random() * 90));
-    birdsSpawnTimer = 5 + Math.random() * 2;
+      45 + Math.random() * 165));
+    birdsSpawnTimer = 7 + Math.random() * 3;
   }
 }
 function drawBirds() {
