@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.9";
+const VERSION = "0.3.10";
 const SPRITE_SCALE = 3;
 const player = {
   x: 110,
@@ -839,7 +839,7 @@ const COMBO_GLYPHS = {
   "7": [81, 6], "8": [90, 7], "9": [100, 7],
 };
 const TIMESCORE_GLYPHS = {
-  ".": [2, 2], ":": [7, 3], "0": [13, 5], "1": [21, 4],
+  ":": [2, 3], ".": [8, 2], "0": [13, 5], "1": [21, 4],
   "2": [28, 4], "3": [35, 4], "4": [42, 6], "5": [51, 5],
   "6": [59, 5], "7": [67, 4], "8": [74, 5], "9": [82, 5],
 };
@@ -869,23 +869,25 @@ function drawScore() {
   const pw = scoreWindowSprite ? scoreWindowSprite.naturalWidth * SPRITE_SCALE : 243;
   const ph = scoreWindowSprite ? scoreWindowSprite.naturalHeight * SPRITE_SCALE : 42;
   const px = Math.round((canvas.width - pw) / 2);
-  if (scoreWindowSprite) ctx.drawImage(scoreWindowSprite, px, 0, pw, ph);
+  const panelY = 15; // one source pixel below the experience frame
+  if (scoreWindowSprite) ctx.drawImage(scoreWindowSprite, px, panelY, pw, ph);
   const chars = [...String(score)].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
   const tw = chars.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,chars.length-1)*9;
-  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, px + (pw-tw)/2, ph-10, "left");
+  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, px + (pw-tw)/2, panelY+48, "left");
   if (timePauseSprite) {
     const w = timePauseSprite.naturalWidth * SPRITE_SCALE;
     const h = timePauseSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(timePauseSprite, canvas.width-w, 0, w, h);
+    const panelY = 12; // flush with the lower edge of the experience bar
+    ctx.drawImage(timePauseSprite, canvas.width-w, panelY, w, h);
   }
   if (!endlessMode) {
     const t = formatTime(timeRemaining);
     const gs = [...t].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
     const twTime = gs.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,gs.length-1)*9;
-    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, t, canvas.width-58-twTime/2, 52, "left");
+    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, t, canvas.width-58-twTime/2, 72, "left");
   } else {
     ctx.fillStyle="#21130f"; ctx.font="bold 12px monospace"; ctx.textAlign="center";
-    ctx.fillText("ENDLESS",canvas.width-58,37);
+    ctx.fillText("ENDLESS",canvas.width-58,60);
   }
 }
 
@@ -1627,13 +1629,21 @@ function drawChargeMeter(base) {
   const panelX = 0;
   const panelY = canvas.height - 96;
   if (nextChargePanelSprite) {
+    // Fixed lower section of the sheet is the assembled NEXT / PWR panel.
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(nextChargePanelSprite, 0, 32, 100, 32, panelX, panelY, 300, 96);
-    const fill = Math.max(0, Math.min(1, charge));
+  }
+  // The charge strip is a separate native-size sprite, placed to the right of NEXT.
+  const fill = Math.max(0, Math.min(1, charge));
+  const barX = 75;
+  const barY = canvas.height - 76; // three pixels lower than the previous placement
+  const barW = 180, barH = 36;
+  if (nextChargePanelSprite) {
     const sourceY = fill >= 1 ? 0 : 14;
-    const barX = 76, barY = canvas.height - 79, barW = 180, barH = 36;
     ctx.save();
     ctx.beginPath(); ctx.rect(barX, barY, barW * fill, barH); ctx.clip();
     ctx.imageSmoothingEnabled = false;
+    // Full 60x12 source strip is drawn at its exact 3x pixel scale.
     ctx.drawImage(nextChargePanelSprite, 0, sourceY, 60, 12, barX, barY, barW, barH);
     ctx.restore();
   }
