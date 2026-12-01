@@ -835,7 +835,7 @@ function updateScrollingBackground(deltaSeconds) {
   if (wavesSprite) wavesScrollOffset += WAVES_SCROLL_SPEED * deltaSeconds;
   if (sunSprite) {
     sunX -= SKY_SCROLL_SPEED * deltaSeconds;
-    if (sunX + sunSprite.naturalWidth * SPRITE_SCALE < 0) sunX = 780;
+    if (sunX + sunSprite.naturalWidth * SPRITE_SCALE < 0) sunX = 330 + Math.random() * 450;
   }
 
   // Frame-rate-independent easing smooths small timing variations without changing
@@ -1041,29 +1041,25 @@ function drawScene(barrel, base) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  drawScrollingBackground();
-  drawShipBackground();
   ctx.imageSmoothingEnabled = false;
-  if (screenShakeTime > 0) {
+
+  // Shake the complete world as one layer; keep all HUD elements screen-stable.
+  const shaking = screenShakeTime > 0;
+  if (shaking) {
     const amplitude = screenShakeStrength * (screenShakeTime / screenShakeDuration);
     ctx.save();
-    ctx.translate((Math.random() - 0.5) * amplitude * 2, (Math.random() - 0.5) * amplitude * 2);
+    ctx.translate((Math.random() - 0.5) * amplitude * 2,
+      (Math.random() - 0.5) * amplitude * 2);
   }
 
-  // Draw aiming guides first so they sit beneath targets, projectiles, and cannon art.
+  drawScrollingBackground();
+  drawShipBackground();
   drawTrajectoryGuides(barrel, base);
-
-  // Smoke and shrapnel trails sit behind every main object.
   drawSmokeParticles();
   drawShrapnel();
-
-  // Targets appear in the playfield in front of the cannon.
   for (const target of targets) drawTarget(target);
 
-  // Projectiles are drawn behind the cannon artwork.
   for (const projectile of projectiles) {
-    // Use the same pixel-art scale as the cannon, preserving the sprite's
-    // native width-to-height ratio rather than forcing it into a square.
     const drawWidth = projectile.image.naturalWidth * SPRITE_SCALE;
     const drawHeight = projectile.image.naturalHeight * SPRITE_SCALE;
     ctx.save();
@@ -1074,31 +1070,54 @@ function drawScene(barrel, base) {
       const glowProgress = Math.min(1, (projectile.age || 0) / 1.1);
       const swell = 1 + glowProgress * 0.22;
       ctx.scale(swell, swell);
-      ctx.shadowColor = `rgba(255, 42, 18, ${0.18 + glowProgress * 0.62})`;
+      ctx.shadowColor = "rgba(255, 42, 18, " + (0.18 + glowProgress * 0.62) + ")";
       ctx.shadowBlur = 3 + glowProgress * 13;
     }
-    ctx.drawImage(projectile.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    ctx.drawImage(projectile.image, -drawWidth / 2, -drawHeight / 2,
+      drawWidth, drawHeight);
     if (projectile.special === "bomb" && fuseSprite) {
-      const fw=fuseSprite.naturalWidth*SPRITE_SCALE,fh=fuseSprite.naturalHeight*SPRITE_SCALE;
-      ctx.filter="none";
-      ctx.drawImage(fuseSprite,-drawWidth*0.38,drawHeight*0.12,fw,fh);
-      const ex=-drawWidth*0.38+fw*0.9,ey=drawHeight*0.12-fh*0.15;
-      if(emberSheet){ctx.save();ctx.shadowColor="#ff8a18";ctx.shadowBlur=18;ctx.drawImage(emberSheet,0,0,3,4,ex-4,ey-4,12,16);ctx.restore();}
-      if(Math.random()<0.9)emberParticles.push({x:projectile.x+Math.cos(angle)*ex-Math.sin(angle)*ey,y:projectile.y+Math.sin(angle)*ex+Math.cos(angle)*ey,vx:(Math.random()-0.5)*22-Math.cos(angle)*18,vy:(Math.random()-0.5)*22-Math.sin(angle)*18,age:0,lifetime:0.2+Math.random()*0.15});
-      ctx.fillStyle="#ffb52e";ctx.globalAlpha=0.8;ctx.beginPath();ctx.arc(ex,ey,2+Math.random()*1.5,0,Math.PI*2);ctx.fill();
-      if(Math.random()<0.8)spawnSmoke(projectile.x+Math.cos(angle)*ex-Math.sin(angle)*ey,projectile.y+Math.sin(angle)*ex+Math.cos(angle)*ey,(Math.random()-0.5)*18,-12-Math.random()*16,"trail");
+      const fw = fuseSprite.naturalWidth * SPRITE_SCALE;
+      const fh = fuseSprite.naturalHeight * SPRITE_SCALE;
+      ctx.filter = "none";
+      ctx.drawImage(fuseSprite, -drawWidth * 0.38, drawHeight * 0.12, fw, fh);
+      const ex = -drawWidth * 0.38 + fw * 0.9;
+      const ey = drawHeight * 0.12 - fh * 0.15;
+      if (emberSheet) {
+        ctx.save();
+        ctx.shadowColor = "#ff8a18";
+        ctx.shadowBlur = 18;
+        ctx.drawImage(emberSheet, 0, 0, 3, 4, ex - 4, ey - 4, 12, 16);
+        ctx.restore();
+      }
+      if (Math.random() < 0.9) emberParticles.push({
+        x: projectile.x + Math.cos(angle) * ex - Math.sin(angle) * ey,
+        y: projectile.y + Math.sin(angle) * ex + Math.cos(angle) * ey,
+        vx: (Math.random() - 0.5) * 22 - Math.cos(angle) * 18,
+        vy: (Math.random() - 0.5) * 22 - Math.sin(angle) * 18,
+        age: 0, lifetime: 0.2 + Math.random() * 0.15,
+      });
+      ctx.fillStyle = "#ffb52e";
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2 + Math.random() * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      if (Math.random() < 0.8) spawnSmoke(
+        projectile.x + Math.cos(angle) * ex - Math.sin(angle) * ey,
+        projectile.y + Math.sin(angle) * ex + Math.cos(angle) * ey,
+        (Math.random() - 0.5) * 18, -12 - Math.random() * 16, "trail");
     }
     ctx.restore();
   }
 
   drawExplosions();
   drawPlayer(barrel, base);
-  // Charge fill is painted above the ship/gameplay; its window sprite is
-  // painted afterward inside drawChargeMeter so the UI frame stays on top.
+  drawScorePopups();
+  if (shaking) ctx.restore();
+
+  // Screen-space UI is intentionally excluded from the bomb shake.
   drawChargeMeter(base);
   drawTopProgressBar();
   drawScore();
-  drawScorePopups();
   drawComboCounter();
   if (gameStarted && !gameOver) drawPauseButton();
   if (!gameStarted && !gameOver) drawStartScreen();
@@ -1106,7 +1125,6 @@ function drawScene(barrel, base) {
   if (pauseMenuOpen) drawPauseMenu();
   if (gameOver) drawGameOverScreen();
   if (devMenuOpen) drawDevMenu();
-  if (screenShakeTime > 0) ctx.restore();
 }
 
 function drawSmokeParticles() {
