@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.8";
+const VERSION = "0.3.9";
 const SPRITE_SCALE = 3;
 const player = {
   x: 110,
@@ -839,9 +839,9 @@ const COMBO_GLYPHS = {
   "7": [81, 6], "8": [90, 7], "9": [100, 7],
 };
 const TIMESCORE_GLYPHS = {
-  ".": [2, 2], ":": [7, 3], "0": [13, 5], "1": [20, 4],
-  "2": [27, 4], "3": [34, 4], "4": [41, 6], "5": [50, 5],
-  "6": [58, 5], "7": [66, 4], "8": [73, 5], "9": [81, 5],
+  ".": [2, 2], ":": [7, 3], "0": [13, 5], "1": [21, 4],
+  "2": [28, 4], "3": [35, 4], "4": [42, 6], "5": [51, 5],
+  "6": [59, 5], "7": [67, 4], "8": [74, 5], "9": [82, 5],
 };
 
 function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "left") {
