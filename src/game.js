@@ -3,7 +3,7 @@ const ctx = canvas.getContext("2d");
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.21";
+const VERSION = "0.3.22";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -61,6 +61,10 @@ let bounceShotLevel = 0;
 let bombShotLevel = 0;
 let laserSightOwned = false;
 let laserSightSprite = null;
+let skyScrollSprite = null;
+let cloudsScrollSprite = null;
+let oceanScrollSprite = null;
+let bottomOceanScrollSprite = null;
 let shipBackSprite = null;
 let shipRailingSprite = null;
 let sailbarSprite = null;
@@ -115,6 +119,10 @@ function loadSprite(path) {
 
 const barrelPath = "public/assets/sprites/cannon/cannon_barrel01.png";
 const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
+const skyScrollPath = "public/assets/sprites/backgrounds/sky_scrollbg01.png";
+const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
+const oceanScrollPath = "public/assets/sprites/backgrounds/ocean_scrollbg01.png";
+const bottomOceanScrollPath = "public/assets/sprites/backgrounds/bottom_ocean_scrollbg_01.png";
 const shipBackPath = "public/assets/sprites/backgrounds/ships/Ship_back01.png";
 const shipRailingPath = "public/assets/sprites/backgrounds/ships/ship_railing01.png";
 const sailbarPath = "public/assets/sprites/backgrounds/ships/sailbar01.png";
@@ -158,10 +166,12 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, cloudsScroll, oceanScroll, bottomOceanScroll, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
+      loadSprite(skyScrollPath), loadSprite(cloudsScrollPath),
+      loadSprite(oceanScrollPath), loadSprite(bottomOceanScrollPath),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
@@ -178,6 +188,10 @@ async function startGame() {
       ...TARGETS.map((target) => loadSprite(target.path)),
     ]);
     laserSightSprite = laserSight;
+    skyScrollSprite = skyScroll;
+    cloudsScrollSprite = cloudsScroll;
+    oceanScrollSprite = oceanScroll;
+    bottomOceanScrollSprite = bottomOceanScroll;
     shipBackSprite = shipBack;
     shipRailingSprite = shipRailing;
     sailbarSprite = sailbar;
@@ -748,6 +762,32 @@ function spawnTarget(time, targetSprites) {
   });
 }
 
+function drawScrollingBackground() {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (skyScrollSprite) {
+    ctx.drawImage(skyScrollSprite, 0, 0,
+      skyScrollSprite.naturalWidth * SPRITE_SCALE,
+      skyScrollSprite.naturalHeight * SPRITE_SCALE);
+  }
+  if (cloudsScrollSprite) {
+    const width = cloudsScrollSprite.naturalWidth * SPRITE_SCALE;
+    const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(cloudsScrollSprite, 0, canvas.height - 189 - height, width, height);
+  }
+  if (oceanScrollSprite) {
+    const width = oceanScrollSprite.naturalWidth * SPRITE_SCALE;
+    const height = oceanScrollSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(oceanScrollSprite, 0, canvas.height - height, width, height);
+  }
+  if (bottomOceanScrollSprite) {
+    const width = bottomOceanScrollSprite.naturalWidth * SPRITE_SCALE;
+    const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(bottomOceanScrollSprite, 0, canvas.height - height, width, height);
+  }
+  ctx.restore();
+}
+
 function drawShipBackground() {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -781,6 +821,7 @@ function drawScene(barrel, base) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawScrollingBackground();
   drawShipBackground();
   ctx.imageSmoothingEnabled = false;
   if (screenShakeTime > 0) {
