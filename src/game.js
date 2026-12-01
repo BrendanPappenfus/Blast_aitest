@@ -1,11 +1,11 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.5";
+const VERSION = "0.3.6";
 const SPRITE_SCALE = 3;
 const player = {
-  x: 90,
-  y: 325,
+  x: 110,
+  y: 300,
 };
 
 // The barrel's circular pivot collar is centered 42 px from its left edge
@@ -61,6 +61,7 @@ let laserSightOwned = false;
 let laserSightSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
+let expBarSprite = null, nextChargePanelSprite = null, scoreWindowSprite = null, timePauseSprite = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
@@ -111,6 +112,10 @@ const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
 const laserSightPath = "public/assets/sprites/cannon/upgrades/laser-sight_scope01.png";
 const comboFontPath = "public/assets/sprites/UI/Combo_txtfont.png";
 const timeScoreFontPath = "public/assets/sprites/UI/timescore_txtfont.png";
+const expBarPath = "public/assets/sprites/UI/exp_bar.png";
+const nextChargePanelPath = "public/assets/sprites/UI/next_chargebar.png";
+const scoreWindowPath = "public/assets/sprites/UI/score_window.png";
+const timePausePath = "public/assets/sprites/UI/timepause_drpdown.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -141,7 +146,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargePanel, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
@@ -149,6 +154,8 @@ async function startGame() {
       loadSprite(smokePath), ...explosionPaths.map(loadSprite),
       loadSprite(comboFontPath),
       loadSprite(timeScoreFontPath),
+      loadSprite(expBarPath), loadSprite(nextChargePanelPath),
+      loadSprite(scoreWindowPath), loadSprite(timePausePath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
@@ -158,6 +165,8 @@ async function startGame() {
     laserSightSprite = laserSight;
     comboFontSprite = comboFont;
     timeScoreFontSprite = timeScoreFont;
+    expBarSprite = expBar; nextChargePanelSprite = nextChargePanel;
+    scoreWindowSprite = scoreWindow; timePauseSprite = timePause;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
@@ -191,7 +200,7 @@ async function startGame() {
       }
 
       if (gameStarted && !gameOver && !gamePaused && !pauseMenuOpen &&
-          point.x >= canvas.width - 62 && point.y >= 65 && point.y <= 118) {
+          point.x >= canvas.width - 54 && point.y >= 72 && point.y <= 122) {
         event.preventDefault();
         openPauseMenu();
         return;
@@ -857,28 +866,27 @@ function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "lef
   ctx.restore();
 }
 function drawScore() {
-  ctx.save();
-  ctx.fillStyle = "rgba(30, 35, 45, 0.82)";
-  ctx.fillRect(canvas.width / 2 - 92, 12, 184, 58);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(canvas.width / 2 - 92, 12, 184, 58);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 12px sans-serif";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("SCORE", canvas.width / 2 - 80, 40);
-  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, canvas.width / 2 - 25, 65, "left");
-  if (endlessMode) {
-    ctx.fillStyle = "#263238";
-    ctx.font = "bold 17px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText("ENDLESS", canvas.width - 22, 41);
-  } else {
-    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, formatTime(timeRemaining),
-      canvas.width - 22, 65, "right");
+  const pw = scoreWindowSprite ? scoreWindowSprite.naturalWidth * SPRITE_SCALE : 243;
+  const ph = scoreWindowSprite ? scoreWindowSprite.naturalHeight * SPRITE_SCALE : 42;
+  const px = Math.round((canvas.width - pw) / 2);
+  if (scoreWindowSprite) ctx.drawImage(scoreWindowSprite, px, 0, pw, ph);
+  const chars = [...String(score)].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
+  const tw = chars.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,chars.length-1)*9;
+  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, px + (pw-tw)/2, ph-4, "left");
+  if (timePauseSprite) {
+    const w = timePauseSprite.naturalWidth * SPRITE_SCALE;
+    const h = timePauseSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(timePauseSprite, canvas.width-w, 0, w, h);
   }
-  ctx.restore();
+  if (!endlessMode) {
+    const t = formatTime(timeRemaining);
+    const gs = [...t].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
+    const w = gs.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,gs.length-1)*9;
+    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, t, canvas.width-58-w/2, 60, "left");
+  } else {
+    ctx.fillStyle="#21130f"; ctx.font="bold 12px monospace"; ctx.textAlign="center";
+    ctx.fillText("ENDLESS",canvas.width-58,37);
+  }
 }
 
 function formatTime(seconds) {
@@ -1009,16 +1017,17 @@ function handleUpgradeChoice(point) {
 }
 
 function drawTopProgressBar() {
-  const x = 0;
-  const y = 0;
-  const width = canvas.width;
-  const height = 8;
-  ctx.fillStyle = "#252b34";
-  ctx.fillRect(x, y, width, height);
-  ctx.fillStyle = "#f1c40f";
-  ctx.fillRect(x, y, width * (scoreTowardUpgrade / POINTS_PER_UPGRADE), height);
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.fillRect(x, y + height - 1, width, 1);
+  const progress=Math.max(0,Math.min(1,scoreTowardUpgrade/POINTS_PER_UPGRADE));
+  ctx.fillStyle="#252b34"; ctx.fillRect(0,0,canvas.width,8);
+  ctx.fillStyle="#f1c40f"; ctx.fillRect(0,0,canvas.width*progress,8);
+  ctx.fillStyle="rgba(0,0,0,0.35)"; ctx.fillRect(0,7,canvas.width,1);
+  if (expBarSprite) {
+    const w=expBarSprite.naturalWidth*SPRITE_SCALE, h=expBarSprite.naturalHeight*SPRITE_SCALE;
+    const x=Math.round((canvas.width-w)/2), y=canvas.height-h;
+    ctx.drawImage(expBarSprite,x,y,w,h);
+    ctx.save(); ctx.beginPath(); ctx.rect(x,y+3,w*progress,6); ctx.clip();
+    ctx.fillStyle="#48c8ef"; ctx.fillRect(x,y+3,w,6); ctx.restore();
+  }
 }
 
 
@@ -1163,16 +1172,7 @@ function handlePauseMenuClick(point) {
 }
 
 function drawPauseButton() {
-  ctx.save();
-  ctx.fillStyle = "rgba(35, 43, 52, 0.88)";
-  ctx.fillRect(canvas.width - 54, 70, 38, 38);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(canvas.width - 54, 70, 38, 38);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(canvas.width - 43, 80, 6, 18);
-  ctx.fillRect(canvas.width - 32, 80, 6, 18);
-  ctx.restore();
+  // Pause icon is included in the combined time/pause dropdown sprite.
 }
 
 function drawPauseMenu() {
@@ -1626,47 +1626,23 @@ function drawPlayer(barrel, base) {
 }
 
 function drawChargeMeter(base) {
-  const baseHeight = base.naturalHeight * SPRITE_SCALE;
-  const meterX = player.x + 18;
-  const meterY = player.y + baseHeight + 32;
-  const meterWidth = 110;
-  const meterHeight = 12;
-
-  ctx.fillStyle = "#333333";
-  ctx.fillRect(meterX - 2, meterY - 2, meterWidth + 4, meterHeight + 4);
-  ctx.fillStyle = "#d8d8d8";
-  ctx.fillRect(meterX, meterY, meterWidth, meterHeight);
-
-  if (charge > 0) {
-    ctx.fillStyle = charge >= 1 ? "#e15b36" : "#e0a52f";
-    ctx.fillRect(meterX, meterY, meterWidth * charge, meterHeight);
-  }
-
-  ctx.fillStyle = "#333333";
-  ctx.font = "10px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("POWER", meterX, meterY + 27);
-
-  // Preview of the special type queued for the next shot.
-  const previewX = 18;
-  const previewY = meterY - 18;
-  const previewSize = 64;
-  ctx.fillStyle = "rgba(35, 43, 52, 0.9)";
-  ctx.fillRect(previewX, previewY, previewSize, previewSize);
-  ctx.strokeStyle = "#d9ad3c";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(previewX, previewY, previewSize, previewSize);
+  const pw = nextChargePanelSprite ? nextChargePanelSprite.naturalWidth * SPRITE_SCALE : 300;
+  const ph = nextChargePanelSprite ? nextChargePanelSprite.naturalHeight * SPRITE_SCALE : 192;
+  const py = canvas.height - 114;
+  if (nextChargePanelSprite) ctx.drawImage(nextChargePanelSprite, 0, py, pw, ph);
+  const bx=76, by=canvas.height-73, bw=157, bh=18;
+  ctx.save(); ctx.beginPath(); ctx.rect(bx,by,bw, bh); ctx.clip();
+  ctx.fillStyle=charge>=1 ? "#d62d19" : "#f05a19";
+  ctx.fillRect(bx,by,bw*Math.max(0,Math.min(1,charge)),bh); ctx.restore();
+  const ix=10, iy=canvas.height-90, size=60;
   if (nextProjectile.image) {
-    // Match the projectile's in-game pixel-art scale exactly (3x native size).
-    const w = nextProjectile.image.naturalWidth * SPRITE_SCALE;
-    const h = nextProjectile.image.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(nextProjectile.image, previewX + (previewSize - w) / 2,
-      previewY + (previewSize - h) / 2, w, h);
+    const w=nextProjectile.image.naturalWidth*SPRITE_SCALE, h=nextProjectile.image.naturalHeight*SPRITE_SCALE;
+    const fit=Math.min(1,(size-8)/Math.max(w,h));
+    ctx.drawImage(nextProjectile.image,ix+(size-w*fit)/2,iy+(size-h*fit)/2,w*fit,h*fit);
   }
-  ctx.fillStyle = "#263238";
-  ctx.font = "bold 9px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("NEXT", previewX + previewSize / 2, previewY + previewSize + 10);
+  ctx.fillStyle="#fff8df"; ctx.font="bold 16px monospace"; ctx.textAlign="left";
+  ctx.fillText("NEXT",10,canvas.height-5);
+  ctx.fillStyle="#f05a19"; ctx.font="bold 11px monospace"; ctx.fillText("PWR",80,canvas.height-51);
 }
 
 startGame();
