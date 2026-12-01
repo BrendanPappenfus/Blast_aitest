@@ -27,7 +27,7 @@ body {
   touch-action: none;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
-  filter: saturate(1.18);
+  filter: saturate(1.4);
   user-select: none;
   -webkit-user-select: none;
   width: 100%;
