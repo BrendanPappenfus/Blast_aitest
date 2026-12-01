@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.30";
+const VERSION = "0.3.31";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -71,7 +71,8 @@ let horizonObjects = [];
 let horizonSpawnTimer = 15;
 let birdsSprite = null;
 let birds = [];
-let birdsSpawnTimer = 6;
+let birdsSpawnTimer = 8;
+let sailSwayTime = 0;
 let sunX = 327;
 let cloudsScrollSprite = null;
 let oceanScrollSprite = null;
@@ -449,8 +450,11 @@ function fireProjectile(barrel, base, cannonball) {
   if (smokeSheet) {
     const smokeCount = 1 + Math.round(power * 2);
     for (let i = 0; i < smokeCount; i++) {
-      spawnSmoke(muzzleX, muzzleY, Math.cos(aimAngle + Math.PI) * (35 + Math.random() * 45) + (Math.random() - 0.5) * 35,
-        Math.sin(aimAngle + Math.PI) * (35 + Math.random() * 45) - 25 - Math.random() * 25, "barrel");
+      spawnSmoke(muzzleX, muzzleY,
+        Math.cos(aimAngle + Math.PI) * (35 + Math.random() * 45) +
+          (Math.random() - 0.5) * 35 + 22 + Math.random() * 8,
+        Math.sin(aimAngle + Math.PI) * (35 + Math.random() * 45) -
+          25 - Math.random() * 25, "barrel");
     }
   }
   const shotId = nextShotId++;
@@ -503,6 +507,7 @@ function gameLoop(time, barrel, base, targetSprites) {
 
   if (gameStarted && !gamePaused && !pauseMenuOpen && !devMenuOpen && !gameOver) {
     updateScrollingBackground(deltaSeconds);
+    sailSwayTime += deltaSeconds;
     if (!endlessMode) timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
     if (!endlessMode && timeRemaining <= 0) {
       gameOver = true;
@@ -920,7 +925,8 @@ const BIRD_ANIMATIONS = [
 function createBird(animation, x, y) {
   const d = BIRD_ANIMATIONS[animation - 1];
   return { animation, x, y, frame: Math.floor(Math.random() * d.frameYs.length),
-    frameTimer: Math.random() * 0.42, width: 16 * SPRITE_SCALE,
+    frameTimer: Math.random() * 0.45, frameDuration: 0.25 + Math.random() * 0.20,
+    scrollSpeed: 20 + Math.random() * 10, width: 16 * SPRITE_SCALE,
     height: Math.max(...d.frameHeights) * SPRITE_SCALE };
 }
 function initializeBirds() {
@@ -929,16 +935,16 @@ function initializeBirds() {
   for (let i = 0; i < count; i++) {
     const animation = 1 + Math.floor(Math.random() * 3);
     birds.push(createBird(animation, Math.random() * canvas.width,
-      45 + Math.random() * 90));
+      45 + Math.random() * 165));
   }
-  birdsSpawnTimer = 5 + Math.random() * 2;
+  birdsSpawnTimer = 7 + Math.random() * 3;
 }
 function updateBirds(dt) {
   for (const bird of birds) {
-    bird.x -= BIRD_SCROLL_SPEED * dt;
+    bird.x -= bird.scrollSpeed * dt;
     bird.frameTimer += dt;
-    while (bird.frameTimer >= 0.42) {
-      bird.frameTimer -= 0.42;
+    while (bird.frameTimer >= bird.frameDuration) {
+      bird.frameTimer -= bird.frameDuration;
       bird.frame = (bird.frame + 1) % BIRD_ANIMATIONS[bird.animation - 1].frameYs.length;
     }
   }
@@ -1031,9 +1037,14 @@ function drawShipBackground() {
       sailbarSprite.naturalHeight * SPRITE_SCALE);
   }
   if (sailSprite) {
-    ctx.drawImage(sailSprite, 0, 0,
-      sailSprite.naturalWidth * SPRITE_SCALE,
-      sailSprite.naturalHeight * SPRITE_SCALE);
+    const sailWidth = sailSprite.naturalWidth * SPRITE_SCALE;
+    const sailHeight = sailSprite.naturalHeight * SPRITE_SCALE;
+    const swayAngle = Math.sin(sailSwayTime * 1.15) * 0.012;
+    ctx.save();
+    ctx.translate(0, sailHeight);
+    ctx.rotate(swayAngle);
+    ctx.drawImage(sailSprite, 0, -sailHeight, sailWidth, sailHeight);
+    ctx.restore();
   }
   ctx.restore();
 }
