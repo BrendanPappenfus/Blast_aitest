@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.29";
+const VERSION = "0.3.30";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -69,6 +69,10 @@ let wavesSprite = null;
 let horizonObjectsSheet = null;
 let horizonObjects = [];
 let horizonSpawnTimer = 15;
+let birdsSprite = null;
+let birds = [];
+let birdsSpawnTimer = 6;
+let sunX = 327;
 let cloudsScrollSprite = null;
 let oceanScrollSprite = null;
 let bottomOceanScrollSprite = null;
@@ -109,8 +113,9 @@ const SKY_SCROLL_SPEED = 0.65;
 const CLOUDS_SCROLL_SPEED = 18;
 const WAVES_SCROLL_SPEED = 12;
 const HORIZON_OBJECT_SCROLL_SPEED = 6;
-const OCEAN_SCROLL_SPEED = 3;
-const BOTTOM_OCEAN_SCROLL_SPEED = 3;
+const BIRD_SCROLL_SPEED = 20;
+const OCEAN_SCROLL_SPEED = 6;
+const BOTTOM_OCEAN_SCROLL_SPEED = 6;
 let screenShakeTime = 0;
 let screenShakeDuration = 0;
 let screenShakeStrength = 0;
@@ -148,6 +153,7 @@ const skyScrollPath = "public/assets/sprites/backgrounds/sky_scrollbg01.png";
 const sunPath = "public/assets/sprites/backgrounds/sun01.png";
 const wavesPath = "public/assets/sprites/backgrounds/waves_scroll01.png";
 const horizonObjectsPath = "public/assets/sprites/backgrounds/bg_horizon_obj.png";
+const birdsPath = "public/assets/sprites/backgrounds/birds_01.png";
 const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
 const oceanScrollPath = "public/assets/sprites/backgrounds/ocean_scrollbg01.png";
 const bottomOceanScrollPath = "public/assets/sprites/backgrounds/bottom_ocean_scrollbg_01.png";
@@ -194,13 +200,13 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdsSheet, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
       loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
       loadSprite(oceanScrollPath), loadSprite(bottomOceanScrollPath),
-      loadSprite(wavesPath), loadSprite(horizonObjectsPath),
+      loadSprite(wavesPath), loadSprite(horizonObjectsPath), loadSprite(birdsPath),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
@@ -224,6 +230,7 @@ async function startGame() {
     bottomOceanScrollSprite = bottomOceanScroll;
     wavesSprite = waves;
     horizonObjectsSheet = horizonSheet;
+    birdsSprite = birdsSheet;
     shipBackSprite = shipBack;
     shipRailingSprite = shipRailing;
     sailbarSprite = sailbar;
@@ -826,6 +833,10 @@ function updateScrollingBackground(deltaSeconds) {
   if (oceanScrollSprite) oceanScrollOffset += OCEAN_SCROLL_SPEED * deltaSeconds;
   if (bottomOceanScrollSprite) bottomOceanScrollOffset += BOTTOM_OCEAN_SCROLL_SPEED * deltaSeconds;
   if (wavesSprite) wavesScrollOffset += WAVES_SCROLL_SPEED * deltaSeconds;
+  if (sunSprite) {
+    sunX -= SKY_SCROLL_SPEED * deltaSeconds;
+    if (sunX + sunSprite.naturalWidth * SPRITE_SCALE < 0) sunX = 780;
+  }
 
   // Frame-rate-independent easing smooths small timing variations without changing
   // each layer's long-term speed or introducing a visible jump at the loop seam.
@@ -837,6 +848,7 @@ function updateScrollingBackground(deltaSeconds) {
   wavesScrollRenderOffset += (wavesScrollOffset - wavesScrollRenderOffset) * blend;
 
   updateHorizonObjects(deltaSeconds);
+  updateBirds(deltaSeconds);
 }
 
 function createHorizonObject(number, x) {
@@ -899,6 +911,56 @@ function drawHorizonObjects(oceanTopY) {
   }
 }
 
+const BIRD_ANIMATIONS = [
+  { frames: 4, frameWidth: 16, frameHeight: 19, sourceY: 0 },
+  { frames: 2, frameWidth: 16, frameHeight: 7, sourceY: 85 },
+  { frames: 4, frameWidth: 16, frameHeight: 31, sourceY: 102 },
+];
+
+function createBird(animation, x, y) {
+  const d = BIRD_ANIMATIONS[animation - 1];
+  return { animation, x, y, frame: Math.floor(Math.random() * d.frames),
+    frameTimer: Math.random() * 0.42, width: d.frameWidth * SPRITE_SCALE,
+    height: d.frameHeight * SPRITE_SCALE };
+}
+function initializeBirds() {
+  birds = [];
+  const count = 1 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < count; i++) {
+    const animation = 1 + Math.floor(Math.random() * 3);
+    birds.push(createBird(animation, Math.random() * canvas.width,
+      45 + Math.random() * 90));
+  }
+  birdsSpawnTimer = 5 + Math.random() * 2;
+}
+function updateBirds(dt) {
+  for (const bird of birds) {
+    bird.x -= BIRD_SCROLL_SPEED * dt;
+    bird.frameTimer += dt;
+    while (bird.frameTimer >= 0.42) {
+      bird.frameTimer -= 0.42;
+      bird.frame = (bird.frame + 1) % BIRD_ANIMATIONS[bird.animation - 1].frames;
+    }
+  }
+  birds = birds.filter(bird => bird.x + bird.width > 0);
+  birdsSpawnTimer -= dt;
+  if (birdsSpawnTimer <= 0) {
+    const roll = 1 + Math.floor(Math.random() * 4);
+    if (roll <= 3 && birdsSprite) birds.push(createBird(roll, canvas.width + 1,
+      45 + Math.random() * 90));
+    birdsSpawnTimer = 5 + Math.random() * 2;
+  }
+}
+function drawBirds() {
+  if (!birdsSprite) return;
+  for (const bird of birds) {
+    const d = BIRD_ANIMATIONS[bird.animation - 1];
+    const sy = d.sourceY + bird.frame * (d.frameHeight + 3);
+    ctx.drawImage(birdsSprite, (bird.animation - 1) * 16, sy, 16,
+      d.frameHeight, Math.round(bird.x), Math.round(bird.y), bird.width, bird.height);
+  }
+}
+
 function drawScrollingBackground() {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -907,11 +969,15 @@ function drawScrollingBackground() {
     drawTiledBackgroundLayer(skyScrollSprite, skyScrollRenderOffset, 0);
   }
   if (sunSprite) {
-    // The sun is a fixed sky decoration; it deliberately does not share scroll offsets.
-    ctx.drawImage(sunSprite, 327, 27,
+    ctx.save();
+    ctx.shadowColor = "rgba(255, 218, 112, 0.9)";
+    ctx.shadowBlur = 28;
+    ctx.drawImage(sunSprite, Math.round(sunX), 27,
       sunSprite.naturalWidth * SPRITE_SCALE,
       sunSprite.naturalHeight * SPRITE_SCALE);
+    ctx.restore();
   }
+  drawBirds();
   if (cloudsScrollSprite) {
     const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
     drawTiledBackgroundLayer(cloudsScrollSprite, cloudsScrollRenderOffset, canvas.height - 189 - height);
@@ -1808,6 +1874,8 @@ function resetRunState() {
   charge = 0;
   nextProjectile = rollNextProjectile();
   initializeHorizonObjects();
+  initializeBirds();
+  sunX = 330 + Math.random() * 450;
 }
 
 function registerShotHit(shotId) {
