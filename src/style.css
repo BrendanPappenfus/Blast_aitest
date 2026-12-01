@@ -17,7 +17,7 @@ body {
 }
 
 .game-shell {
-  width: min(960px, 100vw);
+  width: min(1920px, 100vw);
   aspect-ratio: 16 / 9;
   background: #ffffff;
 }
@@ -25,6 +25,7 @@ body {
 #game-canvas {
   display: block;
   touch-action: none;
+  image-rendering: pixelated;
   user-select: none;
   -webkit-user-select: none;
   width: 100%;
