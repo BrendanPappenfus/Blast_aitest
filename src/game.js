@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.15";
+const VERSION = "0.3.16";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1717,7 +1717,9 @@ function drawChargeMeter(base) {
     const h = nextProjectile.image.naturalHeight * SPRITE_SCALE;
     const fit = Math.min(1, (previewSize - 8) / Math.max(w, h));
     ctx.drawImage(nextProjectile.image,
-      previewCenterX - w * fit / 2, previewCenterY - h * fit / 2, w * fit, h * fit);
+      Math.round(previewCenterX - w * fit / 2 - 6),
+      Math.round(previewCenterY - h * fit / 2 - 6),
+      Math.round(w * fit), Math.round(h * fit));
   }
 }
 startGame();
