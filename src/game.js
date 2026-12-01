@@ -3,7 +3,7 @@ const ctx = canvas.getContext("2d");
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.19";
+const VERSION = "0.3.20";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -751,15 +751,18 @@ function spawnTarget(time, targetSprites) {
 function drawShipBackground() {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  if (shipBackSprite) {
-    const w = shipBackSprite.naturalWidth * SPRITE_SCALE;
-    const h = shipBackSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(shipBackSprite, 0, canvas.height - h, w, h);
-  }
+  // Draw the railing first so the ship-back sprite sits visibly in front of it.
   if (shipRailingSprite) {
     const w = shipRailingSprite.naturalWidth * SPRITE_SCALE;
     const h = shipRailingSprite.naturalHeight * SPRITE_SCALE;
     ctx.drawImage(shipRailingSprite, 0, canvas.height - 111 - h, w, h);
+  }
+  if (shipBackSprite) {
+    const w = shipBackSprite.naturalWidth * SPRITE_SCALE;
+    const h = shipBackSprite.naturalHeight * SPRITE_SCALE;
+    // Anchor the sprite's full image rectangle to the canvas bottom edge (y = 540).
+    const bottomAlignedY = canvas.height - h;
+    ctx.drawImage(shipBackSprite, 0, bottomAlignedY, w, h);
   }
   if (sailbarSprite) {
     ctx.drawImage(sailbarSprite, 0, 0,
@@ -829,6 +832,8 @@ function drawScene(barrel, base) {
 
   drawExplosions();
   drawPlayer(barrel, base);
+  // Charge fill is painted above the ship/gameplay; its window sprite is
+  // painted afterward inside drawChargeMeter so the UI frame stays on top.
   drawChargeMeter(base);
   drawTopProgressBar();
   drawScore();
