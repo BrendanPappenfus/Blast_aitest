@@ -25,7 +25,9 @@ body {
 #game-canvas {
   display: block;
   touch-action: none;
+  image-rendering: crisp-edges;
   image-rendering: pixelated;
+  filter: saturate(1.18);
   user-select: none;
   -webkit-user-select: none;
   width: 100%;
