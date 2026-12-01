@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.3";
+const VERSION = "0.3.4";
 const SPRITE_SCALE = 3;
 const player = {
   x: 90,
@@ -59,6 +59,8 @@ let bounceShotLevel = 0;
 let bombShotLevel = 0;
 let laserSightOwned = false;
 let laserSightSprite = null;
+let comboFontSprite = null;
+let timeScoreFontSprite = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
@@ -107,6 +109,8 @@ function loadSprite(path) {
 const barrelPath = "public/assets/sprites/cannon/cannon_barrel01.png";
 const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
 const laserSightPath = "public/assets/sprites/cannon/upgrades/laser-sight_scope01.png";
+const comboFontPath = "public/assets/sprites/UI/Combo_txtfont.png";
+const timeScoreFontPath = "public/assets/sprites/UI/timescore_txtfont.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -137,10 +141,12 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
+      loadSprite(comboFontPath),
+      loadSprite(timeScoreFontPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
       loadSprite(smokePath), ...explosionPaths.map(loadSprite),
       ...bombballPaths.map(loadSprite),
@@ -150,6 +156,8 @@ async function startGame() {
       ...TARGETS.map((target) => loadSprite(target.path)),
     ]);
     laserSightSprite = laserSight;
+    comboFontSprite = comboFont;
+    timeScoreFontSprite = timeScoreFont;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
@@ -816,6 +824,38 @@ function drawTarget(target) {
   ctx.restore();
 }
 
+const COMBO_GLYPHS = {
+  x: [3, 7], "0": [13, 7], "1": [23, 6], "2": [32, 6],
+  "3": [41, 6], "4": [50, 8], "5": [61, 7], "6": [71, 7],
+  "7": [81, 6], "8": [90, 7], "9": [100, 7],
+};
+const TIMESCORE_GLYPHS = {
+  ".": [2, 2], ":": [7, 2], "0": [12, 5], "1": [20, 4],
+  "2": [27, 4], "3": [34, 4], "4": [41, 6], "5": [50, 5],
+  "6": [58, 5], "7": [66, 4], "8": [73, 5], "9": [81, 5],
+};
+
+function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "left") {
+  if (!image) return;
+  const text = String(value);
+  const scale = SPRITE_SCALE;
+  const spacing = 3 * scale;
+  const glyphs = [...text].map((character) => glyphMap[character]).filter(Boolean);
+  if (!glyphs.length) return;
+  const totalWidth = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
+    Math.max(0, glyphs.length - 1) * spacing;
+  let x = align === "right" ? anchorX - totalWidth :
+    align === "center" ? anchorX - totalWidth / 2 : anchorX;
+  const y = baselineY - image.naturalHeight * scale;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (const [sourceX, sourceWidth] of glyphs) {
+    ctx.drawImage(image, sourceX, 0, sourceWidth, image.naturalHeight,
+      Math.round(x), Math.round(y), sourceWidth * scale, image.naturalHeight * scale);
+    x += (sourceWidth + 3) * scale;
+  }
+  ctx.restore();
+}
 function drawScore() {
   ctx.save();
   ctx.fillStyle = "rgba(30, 35, 45, 0.82)";
@@ -823,15 +863,17 @@ function drawScore() {
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
   ctx.strokeRect(canvas.width / 2 - 92, 20, 184, 42);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 21px sans-serif";
-  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`SCORE: ${score}`, canvas.width / 2, 41);
-  ctx.fillStyle = "#263238";
-  ctx.font = "bold 17px sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText(endlessMode ? "ENDLESS" : formatTime(timeRemaining), canvas.width - 22, 41);
+  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, canvas.width / 2, 65, "center");
+  if (endlessMode) {
+    ctx.fillStyle = "#263238";
+    ctx.font = "bold 17px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("ENDLESS", canvas.width - 22, 41);
+  } else {
+    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, formatTime(timeRemaining),
+      canvas.width - 22, 65, "right");
+  }
   ctx.restore();
 }
 
@@ -1450,6 +1492,7 @@ function settleCompletedShots() {
 }
 
 function drawComboCounter() {
+  // Bonus popups intentionally retain the existing text styling.
   for (const popup of comboBonusPopups) {
     const progress = popup.age / popup.lifetime;
     ctx.save();
@@ -1465,19 +1508,9 @@ function drawComboCounter() {
     ctx.fillText(popup.text, popup.x, y);
     ctx.restore();
   }
-  ctx.save();
-  ctx.textAlign = "right";
-  ctx.textBaseline = "bottom";
-  ctx.font = "bold 25px sans-serif";
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "rgba(255,255,255,0.95)";
-  ctx.fillStyle = "#65caff";
-  const label = `x${currentComboHits}`;
-  ctx.strokeText(label, canvas.width-24, canvas.height-17);
-  ctx.fillText(label, canvas.width-24, canvas.height-17);
-  ctx.restore();
+  drawBitmapText(comboFontSprite, COMBO_GLYPHS, "x" + currentComboHits,
+    canvas.width - 24, canvas.height - 5, "right");
 }
-
 function drawScorePopups() {
   for (const popup of scorePopups) {
     const progress = popup.age / popup.lifetime;
