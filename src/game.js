@@ -912,16 +912,16 @@ function drawHorizonObjects(oceanTopY) {
 }
 
 const BIRD_ANIMATIONS = [
-  { frames: 4, frameWidth: 16, frameHeight: 19, sourceY: 0 },
-  { frames: 2, frameWidth: 16, frameHeight: 7, sourceY: 85 },
-  { frames: 4, frameWidth: 16, frameHeight: 31, sourceY: 102 },
+  { frameYs: [0, 5, 11, 16], frameHeights: [2, 3, 2, 3] },
+  { frameYs: [0, 5], frameHeights: [2, 2] },
+  { frameYs: [0, 9, 17, 26], frameHeights: [6, 5, 6, 5] },
 ];
 
 function createBird(animation, x, y) {
   const d = BIRD_ANIMATIONS[animation - 1];
-  return { animation, x, y, frame: Math.floor(Math.random() * d.frames),
-    frameTimer: Math.random() * 0.42, width: d.frameWidth * SPRITE_SCALE,
-    height: d.frameHeight * SPRITE_SCALE };
+  return { animation, x, y, frame: Math.floor(Math.random() * d.frameYs.length),
+    frameTimer: Math.random() * 0.42, width: 16 * SPRITE_SCALE,
+    height: Math.max(...d.frameHeights) * SPRITE_SCALE };
 }
 function initializeBirds() {
   birds = [];
@@ -939,7 +939,7 @@ function updateBirds(dt) {
     bird.frameTimer += dt;
     while (bird.frameTimer >= 0.42) {
       bird.frameTimer -= 0.42;
-      bird.frame = (bird.frame + 1) % BIRD_ANIMATIONS[bird.animation - 1].frames;
+      bird.frame = (bird.frame + 1) % BIRD_ANIMATIONS[bird.animation - 1].frameYs.length;
     }
   }
   birds = birds.filter(bird => bird.x + bird.width > 0);
@@ -955,9 +955,10 @@ function drawBirds() {
   if (!birdsSprite) return;
   for (const bird of birds) {
     const d = BIRD_ANIMATIONS[bird.animation - 1];
-    const sy = d.sourceY + bird.frame * (d.frameHeight + 3);
-    ctx.drawImage(birdsSprite, (bird.animation - 1) * 16, sy, 16,
-      d.frameHeight, Math.round(bird.x), Math.round(bird.y), bird.width, bird.height);
+    const frameHeight = d.frameHeights[bird.frame];
+    ctx.drawImage(birdsSprite, (bird.animation - 1) * 16,
+      d.frameYs[bird.frame], 16, frameHeight, Math.round(bird.x),
+      Math.round(bird.y), bird.width, frameHeight * SPRITE_SCALE);
   }
 }
 
