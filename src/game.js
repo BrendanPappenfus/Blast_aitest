@@ -3,7 +3,7 @@ const ctx = canvas.getContext("2d");
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.18";
+const VERSION = "0.3.19";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -61,6 +61,10 @@ let bounceShotLevel = 0;
 let bombShotLevel = 0;
 let laserSightOwned = false;
 let laserSightSprite = null;
+let shipBackSprite = null;
+let shipRailingSprite = null;
+let sailbarSprite = null;
+let sailSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
 let expBarSprite = null, nextChargeWindowSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
@@ -111,6 +115,10 @@ function loadSprite(path) {
 
 const barrelPath = "public/assets/sprites/cannon/cannon_barrel01.png";
 const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
+const shipBackPath = "public/assets/sprites/backgrounds/ships/Ship_back01.png";
+const shipRailingPath = "public/assets/sprites/backgrounds/ships/ship_railing01.png";
+const sailbarPath = "public/assets/sprites/backgrounds/ships/sailbar01.png";
+const sailPath = "public/assets/sprites/backgrounds/ships/sail01.png";
 const laserSightPath = "public/assets/sprites/cannon/upgrades/laser-sight_scope01.png";
 const comboFontPath = "public/assets/sprites/UI/Combo_txtfont.png";
 const timeScoreFontPath = "public/assets/sprites/UI/timescore_txtfont.png";
@@ -150,10 +158,12 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
+      loadSprite(shipBackPath), loadSprite(shipRailingPath),
+      loadSprite(sailbarPath), loadSprite(sailPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
       loadSprite(smokePath), ...explosionPaths.map(loadSprite),
       loadSprite(comboFontPath),
@@ -168,6 +178,10 @@ async function startGame() {
       ...TARGETS.map((target) => loadSprite(target.path)),
     ]);
     laserSightSprite = laserSight;
+    shipBackSprite = shipBack;
+    shipRailingSprite = shipRailing;
+    sailbarSprite = sailbar;
+    sailSprite = sail;
     comboFontSprite = comboFont;
     timeScoreFontSprite = timeScoreFont;
     expBarSprite = expBar; nextChargeWindowSprite = nextChargeWindow;
@@ -734,10 +748,37 @@ function spawnTarget(time, targetSprites) {
   });
 }
 
+function drawShipBackground() {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (shipBackSprite) {
+    const w = shipBackSprite.naturalWidth * SPRITE_SCALE;
+    const h = shipBackSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(shipBackSprite, 0, canvas.height - h, w, h);
+  }
+  if (shipRailingSprite) {
+    const w = shipRailingSprite.naturalWidth * SPRITE_SCALE;
+    const h = shipRailingSprite.naturalHeight * SPRITE_SCALE;
+    ctx.drawImage(shipRailingSprite, 0, canvas.height - 111 - h, w, h);
+  }
+  if (sailbarSprite) {
+    ctx.drawImage(sailbarSprite, 0, 0,
+      sailbarSprite.naturalWidth * SPRITE_SCALE,
+      sailbarSprite.naturalHeight * SPRITE_SCALE);
+  }
+  if (sailSprite) {
+    ctx.drawImage(sailSprite, 0, 0,
+      sailSprite.naturalWidth * SPRITE_SCALE,
+      sailSprite.naturalHeight * SPRITE_SCALE);
+  }
+  ctx.restore();
+}
+
 function drawScene(barrel, base) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawShipBackground();
   ctx.imageSmoothingEnabled = false;
   if (screenShakeTime > 0) {
     const amplitude = screenShakeStrength * (screenShakeTime / screenShakeDuration);
