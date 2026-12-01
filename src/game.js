@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.7";
+const VERSION = "0.3.8";
 const SPRITE_SCALE = 3;
 const player = {
   x: 110,
@@ -200,7 +200,7 @@ async function startGame() {
       }
 
       if (gameStarted && !gameOver && !gamePaused && !pauseMenuOpen &&
-          point.x >= canvas.width - 54 && point.y >= 72 && point.y <= 122) {
+          point.x >= canvas.width - 45 && point.y >= 66 && point.y <= 110) {
         event.preventDefault();
         openPauseMenu();
         return;
@@ -748,9 +748,9 @@ function drawScene(barrel, base) {
   drawExplosions();
   drawPlayer(barrel, base);
   drawChargeMeter(base);
+  drawTopProgressBar();
   drawScore();
   drawScorePopups();
-  drawTopProgressBar();
   drawComboCounter();
   if (gameStarted && !gameOver) drawPauseButton();
   if (!gameStarted && !gameOver) drawStartScreen();
@@ -839,7 +839,7 @@ const COMBO_GLYPHS = {
   "7": [81, 6], "8": [90, 7], "9": [100, 7],
 };
 const TIMESCORE_GLYPHS = {
-  ".": [2, 2], ":": [7, 2], "0": [12, 5], "1": [20, 4],
+  ".": [2, 2], ":": [7, 3], "0": [13, 5], "1": [20, 4],
   "2": [27, 4], "3": [34, 4], "4": [41, 6], "5": [50, 5],
   "6": [58, 5], "7": [66, 4], "8": [73, 5], "9": [81, 5],
 };
@@ -872,7 +872,7 @@ function drawScore() {
   if (scoreWindowSprite) ctx.drawImage(scoreWindowSprite, px, 0, pw, ph);
   const chars = [...String(score)].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
   const tw = chars.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,chars.length-1)*9;
-  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, px + (pw-tw)/2, ph-4, "left");
+  drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, score, px + (pw-tw)/2, ph-10, "left");
   if (timePauseSprite) {
     const w = timePauseSprite.naturalWidth * SPRITE_SCALE;
     const h = timePauseSprite.naturalHeight * SPRITE_SCALE;
@@ -881,8 +881,8 @@ function drawScore() {
   if (!endlessMode) {
     const t = formatTime(timeRemaining);
     const gs = [...t].map(c => TIMESCORE_GLYPHS[c]).filter(Boolean);
-    const w = gs.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,gs.length-1)*9;
-    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, t, canvas.width-58-w/2, 60, "left");
+    const twTime = gs.reduce((n,g) => n + g[1] * SPRITE_SCALE, 0) + Math.max(0,gs.length-1)*9;
+    drawBitmapText(timeScoreFontSprite, TIMESCORE_GLYPHS, t, canvas.width-58-twTime/2, 52, "left");
   } else {
     ctx.fillStyle="#21130f"; ctx.font="bold 12px monospace"; ctx.textAlign="center";
     ctx.fillText("ENDLESS",canvas.width-58,37);
@@ -1017,17 +1017,15 @@ function handleUpgradeChoice(point) {
 }
 
 function drawTopProgressBar() {
-  const progress=Math.max(0,Math.min(1,scoreTowardUpgrade/POINTS_PER_UPGRADE));
-  ctx.fillStyle="#252b34"; ctx.fillRect(0,0,canvas.width,8);
-  ctx.fillStyle="#f1c40f"; ctx.fillRect(0,0,canvas.width*progress,8);
-  ctx.fillStyle="rgba(0,0,0,0.35)"; ctx.fillRect(0,7,canvas.width,1);
-  if (expBarSprite) {
-    const w=expBarSprite.naturalWidth*SPRITE_SCALE, h=expBarSprite.naturalHeight*SPRITE_SCALE;
-    const x=Math.round((canvas.width-w)/2), y=canvas.height-h;
-    ctx.drawImage(expBarSprite,x,y,w,h);
-    ctx.save(); ctx.beginPath(); ctx.rect(x,y+3,w*progress,6); ctx.clip();
-    ctx.fillStyle="#48c8ef"; ctx.fillRect(x,y+3,w,6); ctx.restore();
-  }
+  const progress = Math.max(0, Math.min(1, scoreTowardUpgrade / POINTS_PER_UPGRADE));
+  if (!expBarSprite) return;
+  const width = canvas.width;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(expBarSprite, 0, 0, 320, 4, 0, 0, width, 12);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, width * progress, 9); ctx.clip();
+  ctx.drawImage(expBarSprite, 0, 9, 320, 3, 0, 0, width, 9);
+  ctx.restore();
 }
 
 
@@ -1626,23 +1624,26 @@ function drawPlayer(barrel, base) {
 }
 
 function drawChargeMeter(base) {
-  const pw = nextChargePanelSprite ? nextChargePanelSprite.naturalWidth * SPRITE_SCALE : 300;
-  const ph = nextChargePanelSprite ? nextChargePanelSprite.naturalHeight * SPRITE_SCALE : 192;
-  const py = canvas.height - 114;
-  if (nextChargePanelSprite) ctx.drawImage(nextChargePanelSprite, 0, py, pw, ph);
-  const bx=76, by=canvas.height-73, bw=157, bh=18;
-  ctx.save(); ctx.beginPath(); ctx.rect(bx,by,bw, bh); ctx.clip();
-  ctx.fillStyle=charge>=1 ? "#d62d19" : "#f05a19";
-  ctx.fillRect(bx,by,bw*Math.max(0,Math.min(1,charge)),bh); ctx.restore();
-  const ix=10, iy=canvas.height-90, size=60;
-  if (nextProjectile.image) {
-    const w=nextProjectile.image.naturalWidth*SPRITE_SCALE, h=nextProjectile.image.naturalHeight*SPRITE_SCALE;
-    const fit=Math.min(1,(size-8)/Math.max(w,h));
-    ctx.drawImage(nextProjectile.image,ix+(size-w*fit)/2,iy+(size-h*fit)/2,w*fit,h*fit);
+  const panelX = 0;
+  const panelY = canvas.height - 96;
+  if (nextChargePanelSprite) {
+    ctx.drawImage(nextChargePanelSprite, 0, 32, 100, 32, panelX, panelY, 300, 96);
+    const fill = Math.max(0, Math.min(1, charge));
+    const sourceY = fill >= 1 ? 0 : 14;
+    const barX = 76, barY = canvas.height - 79, barW = 180, barH = 36;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(barX, barY, barW * fill, barH); ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(nextChargePanelSprite, 0, sourceY, 60, 12, barX, barY, barW, barH);
+    ctx.restore();
   }
-  ctx.fillStyle="#fff8df"; ctx.font="bold 16px monospace"; ctx.textAlign="left";
-  ctx.fillText("NEXT",10,canvas.height-5);
-  ctx.fillStyle="#f05a19"; ctx.font="bold 11px monospace"; ctx.fillText("PWR",80,canvas.height-51);
+  const previewX = 12, previewY = canvas.height - 90, previewSize = 60;
+  if (nextProjectile.image) {
+    const w = nextProjectile.image.naturalWidth * SPRITE_SCALE;
+    const h = nextProjectile.image.naturalHeight * SPRITE_SCALE;
+    const fit = Math.min(1, (previewSize - 8) / Math.max(w, h));
+    ctx.drawImage(nextProjectile.image, previewX + (previewSize-w*fit)/2, previewY + (previewSize-h*fit)/2, w*fit, h*fit);
+  }
 }
 
 startGame();
