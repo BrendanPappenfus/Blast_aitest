@@ -3,11 +3,11 @@ const ctx = canvas.getContext("2d");
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.20";
+const VERSION = "0.3.21";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
-  y: 318,
+  y: 321,
 };
 
 // The barrel's circular pivot collar is centered 42 px from its left edge
@@ -371,8 +371,8 @@ function getCanvasPoint(event) {
 function getCannonPivot(base) {
   const baseWidth = base.naturalWidth * SPRITE_SCALE;
   return {
-    x: player.x - baseWidth / 2 + STAND_PIVOT_X * SPRITE_SCALE,
-    y: player.y + STAND_PIVOT_Y * SPRITE_SCALE,
+    x: Math.round(player.x - baseWidth / 2 + STAND_PIVOT_X * SPRITE_SCALE),
+    y: Math.round(player.y + STAND_PIVOT_Y * SPRITE_SCALE),
   };
 }
 
@@ -1760,8 +1760,8 @@ function drawPlayer(barrel, base) {
   // The fixed stand remains in front of the barrel.
   ctx.drawImage(
     base,
-    player.x - baseWidth / 2,
-    player.y,
+    Math.round(player.x - baseWidth / 2),
+    Math.round(player.y),
     baseWidth,
     baseHeight,
   );
@@ -1771,11 +1771,11 @@ function drawChargeMeter(base) {
   const windowX = 12;
   const windowHeight = nextChargeWindowSprite ? nextChargeWindowSprite.naturalHeight * SPRITE_SCALE : 84;
   const windowWidth = nextChargeWindowSprite ? nextChargeWindowSprite.naturalWidth * SPRITE_SCALE : 252;
-  const windowY = canvas.height - 12 - windowHeight;
+  const windowY = Math.round(canvas.height - 12 - windowHeight + 3);
   const fill = Math.max(0, Math.min(1, charge));
   // Keep the bar anchored to the window at the same relative offset as before.
-  const barX = windowX + 22 * SPRITE_SCALE;
-  const barY = windowY + 6 * SPRITE_SCALE;
+  const barX = Math.round(windowX + 22 * SPRITE_SCALE);
+  const barY = Math.round(windowY + 6 * SPRITE_SCALE);
   const barW = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalWidth * SPRITE_SCALE : 61 * SPRITE_SCALE;
   const barH = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalHeight * SPRITE_SCALE : 9 * SPRITE_SCALE;
   const barSprite = fill >= 1 ? chargeBarRedSprite : chargeBarOrangeSprite;
@@ -1795,8 +1795,8 @@ function drawChargeMeter(base) {
   }
   // Center the cannonball in the dedicated left-hand NEXT compartment.
   if (nextProjectile.image) {
-    const previewCenterX = windowX + 14 * SPRITE_SCALE;
-    const previewCenterY = windowY + 14 * SPRITE_SCALE;
+    const previewCenterX = Math.round(windowX + 14 * SPRITE_SCALE);
+    const previewCenterY = Math.round(windowY + 14 * SPRITE_SCALE);
     const previewSize = 72;
     const w = nextProjectile.image.naturalWidth * SPRITE_SCALE;
     const h = nextProjectile.image.naturalHeight * SPRITE_SCALE;
