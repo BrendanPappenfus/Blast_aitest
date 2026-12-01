@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.13";
+const VERSION = "0.3.14";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -837,22 +837,58 @@ function drawTarget(target) {
   ctx.restore();
 }
 
-const COMBO_GLYPHS = {
-  x: [0, 7], "0": [10, 7], "1": [20, 6], "2": [29, 6],
-  "3": [38, 6], "4": [47, 8], "5": [58, 7], "6": [68, 7],
-  "7": [78, 6], "8": [87, 7], "9": [97, 7],
-};
-const TIMESCORE_GLYPHS = {
-  ":": [0, 3], ".": [6, 2], "0": [11, 5], "1": [19, 4],
-  "2": [26, 4], "3": [33, 4], "4": [40, 6], "5": [49, 5],
-  "6": [57, 5], "7": [65, 4], "8": [72, 5], "9": [80, 5],
-};
+const COMBO_GLYPH_ORDER = "x0123456789";
+const TIMESCORE_GLYPH_ORDER = ":.0123456789";
+const glyphMapCache = new WeakMap();
 
-function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "left") {
+function getPixelGlyphMap(image, glyphOrder) {
+  if (!image) return {};
+  let cached = glyphMapCache.get(image);
+  if (!cached) {
+    const scanCanvas = document.createElement("canvas");
+    scanCanvas.width = image.naturalWidth;
+    scanCanvas.height = image.naturalHeight;
+    const scanContext = scanCanvas.getContext("2d", { willReadFrequently: true });
+    scanContext.drawImage(image, 0, 0);
+    const pixels = scanContext.getImageData(0, 0, scanCanvas.width, scanCanvas.height).data;
+    const occupiedColumns = [];
+    for (let x = 0; x < scanCanvas.width; x++) {
+      let occupied = false;
+      for (let y = 0; y < scanCanvas.height; y++) {
+        if (pixels[(y * scanCanvas.width + x) * 4 + 3] > 0) {
+          occupied = true;
+          break;
+        }
+      }
+      occupiedColumns.push(occupied);
+    }
+    const runs = [];
+    let runStart = -1;
+    for (let x = 0; x <= occupiedColumns.length; x++) {
+      if (x < occupiedColumns.length && occupiedColumns[x]) {
+        if (runStart < 0) runStart = x;
+      } else if (runStart >= 0) {
+        runs.push([runStart, x - runStart]);
+        runStart = -1;
+      }
+    }
+    cached = { runs, height: image.naturalHeight };
+    glyphMapCache.set(image, cached);
+  }
+  const map = {};
+  [...glyphOrder].forEach((character, index) => {
+    const glyph = cached.runs[index];
+    if (glyph) map[character] = glyph;
+  });
+  return map;
+}
+
+function drawBitmapText(image, glyphOrder, value, anchorX, baselineY, align = "left") {
   if (!image) return;
   const text = String(value);
   const scale = SPRITE_SCALE;
   const spacing = 3 * scale;
+  const glyphMap = getPixelGlyphMap(image, glyphOrder);
   const glyphs = [...text].map((character) => glyphMap[character]).filter(Boolean);
   if (!glyphs.length) return;
   const totalWidth = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
@@ -872,7 +908,8 @@ function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "lef
 function drawTimeScoreText(value, centerX, centerY) {
   if (!timeScoreFontSprite) return;
   const scale = SPRITE_SCALE;
-  const glyphs = [...String(value)].map(character => TIMESCORE_GLYPHS[character]).filter(Boolean);
+  const glyphMap = getPixelGlyphMap(timeScoreFontSprite, TIMESCORE_GLYPH_ORDER);
+  const glyphs = [...String(value)].map(character => glyphMap[character]).filter(Boolean);
   if (!glyphs.length) return;
   const glyphHeight = timeScoreFontSprite.naturalHeight;
   const width = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
@@ -898,12 +935,12 @@ function drawScore() {
   if (timePauseSprite) {
     const w = timePauseSprite.naturalWidth * SPRITE_SCALE;
     const h = timePauseSprite.naturalHeight * SPRITE_SCALE;
-    const panelY = 12; // preserve the already-correct panel position
+    const panelY = 33; // move the timer plaque down 21 screen pixels
     ctx.drawImage(timePauseSprite, canvas.width-w-6, panelY, w, h);
   }
   if (!endlessMode) {
     const timerCenterX = canvas.width - 6 - (timePauseSprite ? timePauseSprite.naturalWidth * SPRITE_SCALE / 2 : 58);
-    const timerCenterY = 12 + 18;
+    const timerCenterY = 33 + 18;
     drawTimeScoreText(formatTime(timeRemaining), timerCenterX, timerCenterY);
   } else {
     ctx.fillStyle="#21130f"; ctx.font="bold 12px monospace"; ctx.textAlign="center";
@@ -1532,7 +1569,7 @@ function drawComboCounter() {
     ctx.fillText(popup.text, popup.x, y);
     ctx.restore();
   }
-  drawBitmapText(comboFontSprite, COMBO_GLYPHS, "x" + currentComboHits,
+  drawBitmapText(comboFontSprite, COMBO_GLYPH_ORDER, "x" + currentComboHits,
     canvas.width - 15, canvas.height - 15, "right");
 }
 function drawScorePopups() {
