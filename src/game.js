@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.11";
+const VERSION = "0.3.12";
 const SPRITE_SCALE = 3;
 const player = {
   x: 110,
@@ -838,14 +838,14 @@ function drawTarget(target) {
 }
 
 const COMBO_GLYPHS = {
-  x: [3, 7], "0": [13, 7], "1": [23, 6], "2": [32, 6],
-  "3": [41, 6], "4": [50, 8], "5": [61, 7], "6": [71, 7],
-  "7": [81, 6], "8": [90, 7], "9": [100, 7],
+  x: [0, 7], "0": [10, 7], "1": [20, 6], "2": [29, 6],
+  "3": [38, 6], "4": [47, 8], "5": [58, 7], "6": [68, 7],
+  "7": [78, 6], "8": [87, 7], "9": [97, 7],
 };
 const TIMESCORE_GLYPHS = {
-  ":": [2, 3], ".": [8, 2], "0": [13, 5], "1": [21, 4],
-  "2": [28, 4], "3": [35, 4], "4": [42, 6], "5": [51, 5],
-  "6": [59, 5], "7": [67, 4], "8": [74, 5], "9": [82, 5],
+  ":": [0, 3], ".": [6, 2], "0": [11, 5], "1": [19, 4],
+  "2": [26, 4], "3": [33, 4], "4": [40, 6], "5": [49, 5],
+  "6": [57, 5], "7": [65, 4], "8": [72, 5], "9": [80, 5],
 };
 
 function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "left") {
@@ -872,18 +872,18 @@ function drawBitmapText(image, glyphMap, value, anchorX, baselineY, align = "lef
 function drawTimeScoreText(value, centerX, centerY) {
   if (!timeScoreFontSprite) return;
   const scale = SPRITE_SCALE;
-  const sourceY = 3, sourceHeight = 10;
   const glyphs = [...String(value)].map(character => TIMESCORE_GLYPHS[character]).filter(Boolean);
   if (!glyphs.length) return;
+  const glyphHeight = timeScoreFontSprite.naturalHeight;
   const width = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
     Math.max(0, glyphs.length - 1) * 3 * scale;
   let x = Math.round(centerX - width / 2);
-  const y = Math.round(centerY - sourceHeight * scale / 2);
+  const y = Math.round(centerY - glyphHeight * scale / 2);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const [sourceX, sourceWidth] of glyphs) {
-    ctx.drawImage(timeScoreFontSprite, sourceX, sourceY, sourceWidth, sourceHeight,
-      x, y, sourceWidth * scale, sourceHeight * scale);
+    ctx.drawImage(timeScoreFontSprite, sourceX, 0, sourceWidth, glyphHeight,
+      x, y, sourceWidth * scale, glyphHeight * scale);
     x += (sourceWidth + 3) * scale;
   }
   ctx.restore();
@@ -1646,21 +1646,25 @@ function drawPlayer(barrel, base) {
 }
 
 function drawChargeMeter(base) {
-  const windowX = 0;
-  const windowY = canvas.height - 28 * SPRITE_SCALE;
+  const windowX = 10;
+  const windowY = canvas.height - 30 * SPRITE_SCALE;
   const fill = Math.max(0, Math.min(1, charge));
-  const barX = windowX + 24 * SPRITE_SCALE;
-  const barY = windowY + 9 * SPRITE_SCALE;
-  const barW = 61 * SPRITE_SCALE, barH = 9 * SPRITE_SCALE;
+  // Reference layout: window at x=10/y=450; bar begins at x=76/y=468.
+  const barX = windowX + 22 * SPRITE_SCALE;
+  const barY = windowY + 6 * SPRITE_SCALE;
+  const barW = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalWidth * SPRITE_SCALE : 61 * SPRITE_SCALE;
+  const barH = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalHeight * SPRITE_SCALE : 9 * SPRITE_SCALE;
   const barSprite = fill >= 1 ? chargeBarRedSprite : chargeBarOrangeSprite;
   if (barSprite) {
     ctx.save();
-    ctx.beginPath(); ctx.rect(barX, barY, barW * fill, barH); ctx.clip();
+    ctx.beginPath();
+    ctx.rect(barX, barY, barW * fill, barH);
+    ctx.clip();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(barSprite, barX, barY, barW, barH);
     ctx.restore();
   }
-  // Window is layered over the bar so its frame and track edges remain intact.
+  // Draw the complete window on top of the charge strip.
   if (nextChargeWindowSprite) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(nextChargeWindowSprite, windowX, windowY,
@@ -1675,5 +1679,4 @@ function drawChargeMeter(base) {
     ctx.drawImage(nextProjectile.image, previewX + (previewSize-w*fit)/2, previewY + (previewSize-h*fit)/2, w*fit, h*fit);
   }
 }
-
 startGame();
