@@ -1,7 +1,7 @@
 const canvas = document.querySelector("#game-canvas");
 const ctx = canvas.getContext("2d");
 
-const VERSION = "0.3.6";
+const VERSION = "0.3.7";
 const SPRITE_SCALE = 3;
 const player = {
   x: 110,
@@ -750,8 +750,8 @@ function drawScene(barrel, base) {
   drawChargeMeter(base);
   drawScore();
   drawScorePopups();
-  drawComboCounter();
   drawTopProgressBar();
+  drawComboCounter();
   if (gameStarted && !gameOver) drawPauseButton();
   if (!gameStarted && !gameOver) drawStartScreen();
   if (gamePaused && !gameOver) drawUpgradeScreen();
