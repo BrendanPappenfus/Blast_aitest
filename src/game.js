@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.25";
+const VERSION = "0.3.26";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -95,10 +95,13 @@ let oceanScrollOffset = 0;
 let skyScrollRenderOffset = 0;
 let cloudsScrollRenderOffset = 0;
 let oceanScrollRenderOffset = 0;
+let bottomOceanScrollOffset = 0;
+let bottomOceanScrollRenderOffset = 0;
 const SCROLL_SMOOTHING = 18;
 const SKY_SCROLL_SPEED = 0.65;
 const CLOUDS_SCROLL_SPEED = 18;
-const OCEAN_SCROLL_SPEED = 6;
+const OCEAN_SCROLL_SPEED = 3;
+const BOTTOM_OCEAN_SCROLL_SPEED = 6;
 let screenShakeTime = 0;
 let screenShakeDuration = 0;
 let screenShakeStrength = 0;
@@ -792,6 +795,7 @@ function updateScrollingBackground(deltaSeconds) {
   if (skyScrollSprite) skyScrollOffset += SKY_SCROLL_SPEED * deltaSeconds;
   if (cloudsScrollSprite) cloudsScrollOffset += CLOUDS_SCROLL_SPEED * deltaSeconds;
   if (oceanScrollSprite) oceanScrollOffset += OCEAN_SCROLL_SPEED * deltaSeconds;
+  if (bottomOceanScrollSprite) bottomOceanScrollOffset += BOTTOM_OCEAN_SCROLL_SPEED * deltaSeconds;
 
   // Frame-rate-independent easing smooths small timing variations without changing
   // each layer's long-term speed or introducing a visible jump at the loop seam.
@@ -799,6 +803,7 @@ function updateScrollingBackground(deltaSeconds) {
   skyScrollRenderOffset += (skyScrollOffset - skyScrollRenderOffset) * blend;
   cloudsScrollRenderOffset += (cloudsScrollOffset - cloudsScrollRenderOffset) * blend;
   oceanScrollRenderOffset += (oceanScrollOffset - oceanScrollRenderOffset) * blend;
+  bottomOceanScrollRenderOffset += (bottomOceanScrollOffset - bottomOceanScrollRenderOffset) * blend;
 }
 
 function drawScrollingBackground() {
@@ -818,7 +823,7 @@ function drawScrollingBackground() {
   }
   if (bottomOceanScrollSprite) {
     const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(bottomOceanScrollSprite, oceanScrollRenderOffset, canvas.height - height);
+    drawTiledBackgroundLayer(bottomOceanScrollSprite, bottomOceanScrollRenderOffset, canvas.height - height);
   }
   ctx.restore();
 }
