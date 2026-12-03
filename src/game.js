@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.32";
+const VERSION = "0.3.33";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -69,7 +69,7 @@ let wavesSprite = null;
 let horizonObjectsSheet = null;
 let horizonObjects = [];
 let horizonSpawnTimer = 15;
-let birdsSprite = null;
+let birdsSheets = [];
 let birds = [];
 let birdsSpawnTimer = 8;
 let sailSwayTime = 0;
@@ -154,7 +154,7 @@ const skyScrollPath = "public/assets/sprites/backgrounds/sky_scrollbg01.png";
 const sunPath = "public/assets/sprites/backgrounds/sun01.png";
 const wavesPath = "public/assets/sprites/backgrounds/waves_scroll01.png";
 const horizonObjectsPath = "public/assets/sprites/backgrounds/bg_horizon_obj.png";
-const birdsPath = "public/assets/sprites/backgrounds/birds_01.png";
+const birdsPaths = ["public/assets/sprites/backgrounds/birds_sheet01.png","public/assets/sprites/backgrounds/birds_sheet02.png","public/assets/sprites/backgrounds/birds_sheet03.png"];
 const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
 const oceanScrollPath = "public/assets/sprites/backgrounds/ocean_scrollbg01.png";
 const bottomOceanScrollPath = "public/assets/sprites/backgrounds/bottom_ocean_scrollbg_01.png";
@@ -201,13 +201,13 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdsSheet, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
       loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
       loadSprite(oceanScrollPath), loadSprite(bottomOceanScrollPath),
-      loadSprite(wavesPath), loadSprite(horizonObjectsPath), loadSprite(birdsPath),
+      loadSprite(wavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
@@ -231,7 +231,7 @@ async function startGame() {
     bottomOceanScrollSprite = bottomOceanScroll;
     wavesSprite = waves;
     horizonObjectsSheet = horizonSheet;
-    birdsSprite = birdsSheet;
+    birdsSheets = [birdSheet1, birdSheet2, birdSheet3];
     shipBackSprite = shipBack;
     shipRailingSprite = shipRailing;
     sailbarSprite = sailbar;
@@ -916,18 +916,16 @@ function drawHorizonObjects(oceanTopY) {
   }
 }
 
-const BIRD_ANIMATIONS = [
-  { frameYs: [0, 5, 11, 16], frameHeights: [2, 3, 2, 3] },
-  { frameYs: [0, 5], frameHeights: [2, 2] },
-  { frameYs: [0, 9, 17, 26], frameHeights: [6, 5, 6, 5] },
-];
+const BIRD_ANIMATIONS = [{ frameCount: 4 }, { frameCount: 2 }, { frameCount: 4 }];
 
 function createBird(animation, x, y) {
   const d = BIRD_ANIMATIONS[animation - 1];
-  return { animation, x, y, frame: Math.floor(Math.random() * d.frameYs.length),
+  const sheet = birdsSheets[animation - 1];
+  const frameWidth = sheet.naturalWidth / d.frameCount;
+  return { animation, x, y, frame: Math.floor(Math.random() * d.frameCount),
     frameTimer: Math.random() * 0.45, frameDuration: 0.25 + Math.random() * 0.20,
-    scrollSpeed: 20 + Math.random() * 10, width: 16 * SPRITE_SCALE,
-    height: Math.max(...d.frameHeights) * SPRITE_SCALE };
+    scrollSpeed: 20 + Math.random() * 10, width: frameWidth * SPRITE_SCALE,
+    height: sheet.naturalHeight * SPRITE_SCALE };
 }
 function initializeBirds() {
   birds = [];
@@ -945,26 +943,26 @@ function updateBirds(dt) {
     bird.frameTimer += dt;
     while (bird.frameTimer >= bird.frameDuration) {
       bird.frameTimer -= bird.frameDuration;
-      bird.frame = (bird.frame + 1) % BIRD_ANIMATIONS[bird.animation - 1].frameYs.length;
+      bird.frame = (bird.frame + 1) % BIRD_ANIMATIONS[bird.animation - 1].frameCount;
     }
   }
   birds = birds.filter(bird => bird.x + bird.width > 0);
   birdsSpawnTimer -= dt;
   if (birdsSpawnTimer <= 0) {
     const roll = 1 + Math.floor(Math.random() * 4);
-    if (roll <= 3 && birdsSprite) birds.push(createBird(roll, canvas.width + 1,
+    if (roll <= 3 && birdsSheets[roll - 1]) birds.push(createBird(roll, canvas.width + 1,
       45 + Math.random() * 165));
     birdsSpawnTimer = 7 + Math.random() * 3;
   }
 }
 function drawBirds() {
-  if (!birdsSprite) return;
   for (const bird of birds) {
-    const d = BIRD_ANIMATIONS[bird.animation - 1];
-    const frameHeight = d.frameHeights[bird.frame];
-    ctx.drawImage(birdsSprite, (bird.animation - 1) * 16,
-      d.frameYs[bird.frame], 16, frameHeight, Math.round(bird.x),
-      Math.round(bird.y), bird.width, frameHeight * SPRITE_SCALE);
+    const sheet = birdsSheets[bird.animation - 1];
+    if (!sheet) continue;
+    const frameWidth = sheet.naturalWidth / BIRD_ANIMATIONS[bird.animation - 1].frameCount;
+    ctx.drawImage(sheet, bird.frame * frameWidth, 0, frameWidth,
+      sheet.naturalHeight, Math.round(bird.x), Math.round(bird.y),
+      bird.width, bird.height);
   }
 }
 
