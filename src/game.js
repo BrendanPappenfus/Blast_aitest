@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.31";
+const VERSION = "0.3.32";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -995,7 +995,7 @@ function drawScrollingBackground() {
   }
   if (bottomOceanScrollSprite) {
     const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(bottomOceanScrollSprite, bottomOceanScrollRenderOffset, canvas.height - height);
+    drawTiledBackgroundLayer(bottomOceanScrollSprite, bottomOceanScrollRenderOffset, canvas.height + 48 - height);
   }
   if (wavesSprite) {
     const width = wavesSprite.naturalWidth * SPRITE_SCALE;
@@ -1019,20 +1019,21 @@ function drawShipBackground() {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   // Draw the railing first so the ship-back sprite sits visibly in front of it.
+  // Extend ship-side artwork beyond the viewport so screen shake never exposes its edges.
+  const sceneryLeft = -48;
+  const sceneryBottom = canvas.height + 48;
   if (shipRailingSprite) {
     const w = shipRailingSprite.naturalWidth * SPRITE_SCALE;
     const h = shipRailingSprite.naturalHeight * SPRITE_SCALE;
-    ctx.drawImage(shipRailingSprite, 0, canvas.height - 111 - h, w, h);
+    ctx.drawImage(shipRailingSprite, sceneryLeft, canvas.height - 111 - h, w, h);
   }
   if (shipBackSprite) {
     const w = shipBackSprite.naturalWidth * SPRITE_SCALE;
     const h = shipBackSprite.naturalHeight * SPRITE_SCALE;
-    // Anchor the sprite's full image rectangle to the canvas bottom edge (y = 540).
-    const bottomAlignedY = canvas.height - h;
-    ctx.drawImage(shipBackSprite, 0, bottomAlignedY, w, h);
+    ctx.drawImage(shipBackSprite, sceneryLeft, sceneryBottom - h, w, h);
   }
   if (sailbarSprite) {
-    ctx.drawImage(sailbarSprite, 0, 0,
+    ctx.drawImage(sailbarSprite, sceneryLeft, 0,
       sailbarSprite.naturalWidth * SPRITE_SCALE,
       sailbarSprite.naturalHeight * SPRITE_SCALE);
   }
@@ -1041,9 +1042,10 @@ function drawShipBackground() {
     const sailHeight = sailSprite.naturalHeight * SPRITE_SCALE;
     const swayAngle = Math.sin(sailSwayTime * 1.15) * 0.012;
     ctx.save();
-    ctx.translate(0, sailHeight);
+    // Keep the sail's bottom-right corner anchored; the bottom-left edge sways in the wind.
+    ctx.translate(sceneryLeft + sailWidth, sailHeight);
     ctx.rotate(swayAngle);
-    ctx.drawImage(sailSprite, 0, -sailHeight, sailWidth, sailHeight);
+    ctx.drawImage(sailSprite, -sailWidth, -sailHeight, sailWidth, sailHeight);
     ctx.restore();
   }
   ctx.restore();
