@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.38";
+const VERSION = "0.3.39";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
