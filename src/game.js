@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.41";
+const VERSION = "0.3.42";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -84,7 +84,7 @@ let sailSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
 let expBarSprite = null, nextChargeWindowSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
-let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null, upgradeDoodleSheet = null, upgradeSelectTextSheet = null;
+let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null, upgradeDoodleSheet = null, upgradeSelectTextSheet = null, upgradeSmalltypeIconsSheet = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
@@ -177,6 +177,7 @@ const upgradeTextArtPath = "public/assets/sprites/UI/upg_menu/upgrade-textart01.
 const upgradeIconsPath = "public/assets/sprites/UI/upg_menu/upgrade-icons01-Sheet.png";
 const upgradeDoodlePath = "public/assets/sprites/UI/upg_menu/upgrade_doodle_desc01.png";
 const upgradeSelectTextPath = "public/assets/sprites/UI/upg_menu/selected_text.png";
+const upgradeSmalltypeIconsPath = "public/assets/sprites/UI/upg_menu/upgrade-smalltype-icons01.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -207,7 +208,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
@@ -223,7 +224,7 @@ async function startGame() {
       loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
       loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
       loadSprite(scoreWindowPath), loadSprite(timePausePath),
-      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath),
+      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath), loadSprite(upgradeSmalltypeIconsPath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
@@ -253,6 +254,7 @@ async function startGame() {
     upgradeIconsSheet = upgradeIcons;
     upgradeDoodleSheet = upgradeDoodle;
     upgradeSelectTextSheet = upgradeSelectText;
+    upgradeSmalltypeIconsSheet = upgradeSmalltypeIcons;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
@@ -1392,6 +1394,19 @@ const UPGRADE_MENU_ORDER = [
   "rarer-targets", "laser-sight", "bigger-cannonballs", "faster-charge",
 ];
 
+// Sprite indices follow the smalltype sheet: five rarity stars, four types,
+// then the chest-origin marker. Each source icon is 7 x 7 px with 1 px gaps.
+const UPGRADE_SMALLTYPE_ICON_INDICES = {
+  "split-shot": [0, 5, 9],
+  "bounce-shot": [2, 5, 9],
+  "bombs": [3, 5, 9],
+  "more-targets": [1, 7, 6],
+  "rarer-targets": [2, 7, 6],
+  "laser-sight": [2, 8, 9],
+  "bigger-cannonballs": [1, 5, 6],
+  "faster-charge": [0, 6, 9],
+};
+
 function getUpgradePanelLayout() {
   const panelSourceWidth = upgradePanelsSheet ? upgradePanelsSheet.naturalWidth / 3 : 75;
   const panelSourceHeight = upgradePanelsSheet ? upgradePanelsSheet.naturalHeight : 106;
@@ -1545,6 +1560,24 @@ function drawUpgradeScreen() {
         x + 30, panelY + 27,
         frameWidth * SPRITE_SCALE, frameHeight * SPRITE_SCALE,
       );
+    }
+
+    // Three smalltype icons communicate rarity, category, and origin at a glance.
+    if (upgradeSmalltypeIconsSheet) {
+      const smalltypeIndices = UPGRADE_SMALLTYPE_ICON_INDICES[upgrade.id] || [0, 0, 0];
+      smalltypeIndices.forEach((iconIndex, iconSlot) => {
+        // The first row has five icons, the second four, and the third one.
+        const sourceX = iconIndex < 5 ? iconIndex * 8 :
+          (iconIndex < 9 ? (iconIndex - 5) * 8 : 0);
+        const sourceY = iconIndex < 5 ? 0 : (iconIndex < 9 ? 8 : 16);
+        const iconX = x + 111 + iconSlot * 30;
+        const iconY = panelY + 96;
+        ctx.drawImage(
+          upgradeSmalltypeIconsSheet,
+          sourceX, sourceY, 7, 7,
+          iconX, iconY, 7 * SPRITE_SCALE, 7 * SPRITE_SCALE,
+        );
+      });
     }
 
     if (upgradeId >= 0 && upgradeDoodleSheet) {
