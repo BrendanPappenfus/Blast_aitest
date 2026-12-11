@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.37";
+const VERSION = "0.3.38";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1443,14 +1443,14 @@ function getUpgradeStatus(upgradeId) {
     5 * (1 + rareTargetUpgradeLevel);
   const totalTargetWeight = 55 + rareWeight;
   const statuses = {
-    "faster-charge": chargeUpgradeLevel > 0 ? `OWNED x${chargeUpgradeLevel} · ${Math.round(chargeUpgradeLevel * 35)}% faster charge` : "",
-    "more-targets": targetSpawnUpgradeLevel > 0 ? `OWNED x${targetSpawnUpgradeLevel} · ${(100 * (1 - Math.pow(0.82, targetSpawnUpgradeLevel))).toFixed(1)}% faster spawns` : "",
-    "bigger-cannonballs": cannonballTier > 0 ? `OWNED · Tier ${cannonballTier + 1}` : "",
-    "rarer-targets": rareTargetUpgradeLevel > 0 ? `OWNED x${rareTargetUpgradeLevel} · ${(100 * rareWeight / totalTargetWeight).toFixed(1)}% rare targets` : "",
-    "split-shot": splitShotLevel > 0 ? `OWNED x${splitShotLevel} · ${Math.min(100, splitShotLevel * 10)}% chance` : "",
-    "bounce-shot": bounceShotLevel > 0 ? `OWNED x${bounceShotLevel} · ${Math.min(100, bounceShotLevel * 10)}% chance` : "",
-    "bombs": bombShotLevel > 0 ? `OWNED x${bombShotLevel} · ${Math.min(100, bombShotLevel * 5)}% chance` : "",
-    "laser-sight": laserSightOwned ? "OWNED x1 · One-time upgrade" : "",
+    "faster-charge": chargeUpgradeLevel > 0 ? `OWNED x${chargeUpgradeLevel}\n${Math.round(chargeUpgradeLevel * 35)}% faster charge` : "",
+    "more-targets": targetSpawnUpgradeLevel > 0 ? `OWNED x${targetSpawnUpgradeLevel}\n${(100 * (1 - Math.pow(0.82, targetSpawnUpgradeLevel))).toFixed(1)}% faster spawns` : "",
+    "bigger-cannonballs": cannonballTier > 0 ? `OWNED\nTier ${cannonballTier + 1}` : "",
+    "rarer-targets": rareTargetUpgradeLevel > 0 ? `OWNED x${rareTargetUpgradeLevel}\n${(100 * rareWeight / totalTargetWeight).toFixed(1)}% rare targets` : "",
+    "split-shot": splitShotLevel > 0 ? `OWNED x${splitShotLevel}\n${Math.min(100, splitShotLevel * 10)}% chance` : "",
+    "bounce-shot": bounceShotLevel > 0 ? `OWNED x${bounceShotLevel}\n${Math.min(100, bounceShotLevel * 10)}% chance` : "",
+    "bombs": bombShotLevel > 0 ? `OWNED x${bombShotLevel}\n${Math.min(100, bombShotLevel * 5)}% chance` : "",
+    "laser-sight": laserSightOwned ? "OWNED x1\nOne-time upgrade" : "",
   };
   return statuses[upgradeId] || "";
 }
@@ -1527,8 +1527,8 @@ function drawUpgradeScreen() {
       ctx.drawImage(
         upgradeDoodleSheet,
         0, upgradeId * frameHeight, frameWidth, frameHeight,
-        x + panelWidth - 15 - doodleWidth,
-        panelY + panelHeight - 21 - doodleHeight,
+        x + panelWidth - 15 - (index > 0 ? 6 : 0) - doodleWidth,
+        panelY + panelHeight - 93 - doodleHeight,
         doodleWidth, doodleHeight,
       );
     }
@@ -1560,20 +1560,24 @@ function drawUpgradeScreen() {
       } else {
         line = candidate;
       }
-      if (lineY + lineHeight > textY + textH - 13) {
+      if (lineY + lineHeight > textY + textH - 23) {
         line = "";
         break;
       }
     }
-    if (line && lineY + lineHeight <= textY + textH - 13) {
+    if (line && lineY + lineHeight <= textY + textH - 23) {
       ctx.fillText(line, textX, lineY);
     }
 
     const status = getUpgradeStatus(upgrade.id);
     if (status) {
+      const statusLines = status.split("\n");
       ctx.fillStyle = "#8a4f18";
       ctx.font = "bold 8px sans-serif";
-      ctx.fillText(status, textX, textY + textH - 11, textW);
+      ctx.fillText(statusLines[0] || "", textX, textY + textH - 18, textW);
+      if (statusLines[1]) {
+        ctx.fillText(statusLines[1], textX, textY + textH - 9, textW);
+      }
     }
     ctx.restore();
 
