@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.39";
+const VERSION = "0.3.40";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -84,7 +84,7 @@ let sailSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
 let expBarSprite = null, nextChargeWindowSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
-let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null, upgradeDoodleSheet = null;
+let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null, upgradeDoodleSheet = null, upgradeSelectTextSheet = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
@@ -176,6 +176,7 @@ const upgradePanelsPath = "public/assets/sprites/UI/upg_menu/upg_panels01.png";
 const upgradeTextArtPath = "public/assets/sprites/UI/upg_menu/upgrade-textart01.png";
 const upgradeIconsPath = "public/assets/sprites/UI/upg_menu/upgrade-icons01-Sheet.png";
 const upgradeDoodlePath = "public/assets/sprites/UI/upg_menu/upgrade_doodle_desc01.png";
+const upgradeSelectTextPath = "public/assets/sprites/UI/upg_menu/selected_text.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -206,7 +207,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
@@ -222,7 +223,7 @@ async function startGame() {
       loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
       loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
       loadSprite(scoreWindowPath), loadSprite(timePausePath),
-      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath),
+      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
@@ -251,6 +252,7 @@ async function startGame() {
     upgradeTextArtSheet = upgradeTextArt;
     upgradeIconsSheet = upgradeIcons;
     upgradeDoodleSheet = upgradeDoodle;
+    upgradeSelectTextSheet = upgradeSelectText;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
@@ -1491,12 +1493,6 @@ function drawUpgradeScreen() {
       ctx.fillRect(x, panelY, panelWidth, panelHeight);
     }
 
-    if (selectedUpgradeIndex === index) {
-      ctx.strokeStyle = "#19a974";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x + 2, panelY + 2, panelWidth - 4, panelHeight - 4);
-    }
-
     if (upgradeId >= 0 && upgradeTextArtSheet) {
       const frameWidth = upgradeTextArtSheet.naturalWidth;
       const frameHeight = upgradeTextArtSheet.naturalHeight / UPGRADE_MENU_ORDER.length;
@@ -1581,12 +1577,40 @@ function drawUpgradeScreen() {
     }
     ctx.restore();
 
-    if (selectedUpgradeIndex === index) {
-      ctx.fillStyle = "#147a52";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = "bold 10px sans-serif";
-      ctx.fillText("SELECTED", x + panelWidth / 2, panelY + panelHeight - 12);
+    // The four-frame label sheet contains normal/slanted SELECT and
+    // normal/slanted SELECTED variants, in that order.
+    if (upgradeSelectTextSheet) {
+      const labelFrameWidth = upgradeSelectTextSheet.naturalWidth;
+      const labelFrameHeight = upgradeSelectTextSheet.naturalHeight / 4;
+      const labelWidth = labelFrameWidth * SPRITE_SCALE;
+      const labelHeight = labelFrameHeight * SPRITE_SCALE;
+      const isSelected = selectedUpgradeIndex === index;
+      const labelFrame = index === 1 ? (isSelected ? 3 : 1) : (isSelected ? 2 : 0);
+      let labelX;
+      let labelBottomY;
+      if (index === 0) {
+        labelX = x + 30;
+        labelBottomY = panelY + panelHeight - 15;
+      } else if (index === 1) {
+        labelX = x + 72;
+        labelBottomY = panelY + panelHeight - 21;
+      } else {
+        labelX = x + panelWidth - 30 - labelWidth;
+        labelBottomY = panelY + panelHeight - 18;
+      }
+      const labelY = labelBottomY - labelHeight;
+      ctx.drawImage(
+        upgradeSelectTextSheet,
+        0, labelFrame * labelFrameHeight, labelFrameWidth, labelFrameHeight,
+        labelX, labelY, labelWidth, labelHeight,
+      );
+      if (isSelected) {
+        ctx.save();
+        ctx.strokeStyle = "#00ff35";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(labelX - 2, labelY - 2, labelWidth + 4, labelHeight + 4);
+        ctx.restore();
+      }
     }
   });
 
