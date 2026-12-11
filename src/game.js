@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.34";
+const VERSION = "0.3.35";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1374,14 +1374,23 @@ function shuffleArray(items) {
   return shuffled;
 }
 
+// Upgrade menu sprite order is shared by the text-art and icon sheets.
+const UPGRADE_MENU_ORDER = [
+  "split-shot", "bounce-shot", "bombs", "more-targets",
+  "rarer-targets", "laser-sight", "bigger-cannonballs", "faster-charge",
+];
+
 function getUpgradePanelLayout() {
-  const panelWidth = upgradePanelsSheet ? upgradePanelsSheet.naturalWidth / 3 * SPRITE_SCALE : 225;
-  const panelHeight = upgradePanelsSheet ? upgradePanelsSheet.naturalHeight * SPRITE_SCALE : 318;
+  const panelSourceWidth = upgradePanelsSheet ? upgradePanelsSheet.naturalWidth / 3 : 75;
+  const panelSourceHeight = upgradePanelsSheet ? upgradePanelsSheet.naturalHeight : 106;
+  const panelWidth = panelSourceWidth * SPRITE_SCALE;
+  const panelHeight = panelSourceHeight * SPRITE_SCALE;
   const gap = 0;
-  const totalWidth = panelWidth * upgradeChoices.length + gap * Math.max(0, upgradeChoices.length - 1);
+  const totalWidth = panelWidth * upgradeChoices.length +
+    gap * Math.max(0, upgradeChoices.length - 1);
   const startX = Math.floor((canvas.width - totalWidth) / 2);
   const panelY = 150;
-  return { panelWidth, panelHeight, gap, startX, panelY };
+  return { panelWidth, panelHeight, gap, startX, panelY, panelSourceWidth, panelSourceHeight };
 }
 
 function handleUpgradeChoice(point) {
@@ -1456,18 +1465,24 @@ function drawUpgradeScreen() {
   ctx.font = "15px sans-serif";
   ctx.fillText("Gameplay and the round timer are paused", canvas.width / 2, 98);
 
-  const { panelWidth, panelHeight, gap, startX, panelY } = getUpgradePanelLayout();
-  const upgradeIds = ["split-shot", "bounce-shot", "bombs", "more-targets",
-    "rarer-targets", "laser-sight", "bigger-cannonballs", "faster-charge"];
+  const {
+    panelWidth, panelHeight, gap, startX, panelY,
+    panelSourceWidth, panelSourceHeight,
+  } = getUpgradePanelLayout();
 
   upgradeChoices.forEach((upgrade, index) => {
-    const x = startX + index * (panelWidth + gap);
-    const id = upgradeIds.indexOf(upgrade.id);
+    const x = Math.round(startX + index * (panelWidth + gap));
+    const upgradeId = UPGRADE_MENU_ORDER.indexOf(upgrade.id);
+
+    // The panel sheet is three equal horizontal frames: left, middle, right.
+    // Select by displayed slot, not by the upgrade's ID.
     if (upgradePanelsSheet) {
-      const sourceWidth = upgradePanelsSheet.naturalWidth / 3;
-      const sourceHeight = upgradePanelsSheet.naturalHeight;
-      ctx.drawImage(upgradePanelsSheet, index * sourceWidth, 0, sourceWidth, sourceHeight,
-        x, panelY, panelWidth, panelHeight);
+      ctx.drawImage(
+        upgradePanelsSheet,
+        index * panelSourceWidth, 0,
+        panelSourceWidth, panelSourceHeight,
+        x, panelY, panelWidth, panelHeight,
+      );
     } else {
       ctx.fillStyle = "#f4f0d0";
       ctx.fillRect(x, panelY, panelWidth, panelHeight);
@@ -1479,23 +1494,29 @@ function drawUpgradeScreen() {
       ctx.strokeRect(x + 2, panelY + 2, panelWidth - 4, panelHeight - 4);
     }
 
-    // Text art and icons are both authored as evenly divided vertical strips.
-    if (id >= 0 && upgradeTextArtSheet) {
-      const frameHeight = upgradeTextArtSheet.naturalHeight / 8;
-      ctx.drawImage(upgradeTextArtSheet, 0, id * frameHeight,
-        upgradeTextArtSheet.naturalWidth, frameHeight,
+    if (upgradeId >= 0 && upgradeTextArtSheet) {
+      const frameWidth = upgradeTextArtSheet.naturalWidth;
+      const frameHeight = upgradeTextArtSheet.naturalHeight / UPGRADE_MENU_ORDER.length;
+      ctx.drawImage(
+        upgradeTextArtSheet,
+        0, upgradeId * frameHeight, frameWidth, frameHeight,
         x + 105, panelY + 39,
-        upgradeTextArtSheet.naturalWidth * SPRITE_SCALE, frameHeight * SPRITE_SCALE);
-    }
-    if (id >= 0 && upgradeIconsSheet) {
-      const frameHeight = upgradeIconsSheet.naturalHeight / 8;
-      ctx.drawImage(upgradeIconsSheet, 0, id * frameHeight,
-        upgradeIconsSheet.naturalWidth, frameHeight,
-        x + 30, panelY + 36,
-        upgradeIconsSheet.naturalWidth * SPRITE_SCALE, frameHeight * SPRITE_SCALE);
+        frameWidth * SPRITE_SCALE, frameHeight * SPRITE_SCALE,
+      );
     }
 
-    // The description/status text area is 78 x 72 logical pixels.
+    if (upgradeId >= 0 && upgradeIconsSheet) {
+      const frameWidth = upgradeIconsSheet.naturalWidth;
+      const frameHeight = upgradeIconsSheet.naturalHeight / UPGRADE_MENU_ORDER.length;
+      ctx.drawImage(
+        upgradeIconsSheet,
+        0, upgradeId * frameHeight, frameWidth, frameHeight,
+        x + 30, panelY + 36,
+        frameWidth * SPRITE_SCALE, frameHeight * SPRITE_SCALE,
+      );
+    }
+
+    // Description and owned-count/status share a fixed 78 x 72 px text area.
     const textX = x + 27;
     const textY = panelY + 144;
     const textW = 78;
@@ -1508,6 +1529,7 @@ function drawUpgradeScreen() {
     ctx.textBaseline = "top";
     ctx.fillStyle = "#33291d";
     ctx.font = "9px sans-serif";
+
     const words = upgrade.description.split(/\s+/);
     let line = "";
     let lineY = textY;
@@ -1521,9 +1543,14 @@ function drawUpgradeScreen() {
       } else {
         line = candidate;
       }
-      if (lineY + lineHeight > textY + textH - 13) break;
+      if (lineY + lineHeight > textY + textH - 13) {
+        line = "";
+        break;
+      }
     }
-    if (line && lineY + lineHeight <= textY + textH - 13) ctx.fillText(line, textX, lineY);
+    if (line && lineY + lineHeight <= textY + textH - 13) {
+      ctx.fillText(line, textX, lineY);
+    }
 
     const status = getUpgradeStatus(upgrade.id);
     if (status) {
