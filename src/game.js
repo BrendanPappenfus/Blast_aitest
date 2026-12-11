@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.42";
+const VERSION = "0.3.43";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -54,6 +54,7 @@ let devMenuReturnGamePaused = false;
 let upgradeScroll = 0;
 let upgradeChoices = [];
 let selectedUpgradeIndex = null;
+let upgradeMenuAnimationStart = 0;
 let pendingUpgradePicks = 0;
 let chargeUpgradeLevel = 0;
 let targetSpawnUpgradeLevel = 0;
@@ -84,7 +85,7 @@ let sailSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
 let expBarSprite = null, nextChargeWindowSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
-let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null, upgradeDoodleSheet = null, upgradeSelectTextSheet = null, upgradeSmalltypeIconsSheet = null;
+let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null, upgradeDoodleSheet = null, upgradeSelectTextSheet = null, upgradeSmalltypeIconsSheet = null, upgradeSignConfirmSheet = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
@@ -178,6 +179,7 @@ const upgradeIconsPath = "public/assets/sprites/UI/upg_menu/upgrade-icons01-Shee
 const upgradeDoodlePath = "public/assets/sprites/UI/upg_menu/upgrade_doodle_desc01.png";
 const upgradeSelectTextPath = "public/assets/sprites/UI/upg_menu/selected_text.png";
 const upgradeSmalltypeIconsPath = "public/assets/sprites/UI/upg_menu/upgrade-smalltype-icons01.png";
+const upgradeSignConfirmPath = "public/assets/sprites/UI/upg_menu/upgrade-sign_confirm01.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -208,7 +210,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
@@ -224,7 +226,7 @@ async function startGame() {
       loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
       loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
       loadSprite(scoreWindowPath), loadSprite(timePausePath),
-      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath), loadSprite(upgradeSmalltypeIconsPath),
+      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath), loadSprite(upgradeSmalltypeIconsPath), loadSprite(upgradeSignConfirmPath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
@@ -255,6 +257,7 @@ async function startGame() {
     upgradeDoodleSheet = upgradeDoodle;
     upgradeSelectTextSheet = upgradeSelectText;
     upgradeSmalltypeIconsSheet = upgradeSmalltypeIcons;
+    upgradeSignConfirmSheet = upgradeSignConfirm;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
@@ -1370,6 +1373,7 @@ const UPGRADE_DEFINITIONS = [
 ];
 
 function showUpgradeChoices() {
+  upgradeMenuAnimationStart = performance.now();
   gamePaused = true;
   chargingSince = null;
   activePointerId = null;
@@ -1484,18 +1488,21 @@ function drawUpgradeScreen() {
   ctx.fillStyle = "rgba(15, 20, 30, 0.82)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "bold 28px sans-serif";
-  ctx.fillText("CHOOSE AN UPGRADE", canvas.width / 2, 62);
-  ctx.font = "15px sans-serif";
-  ctx.fillText("Gameplay and the round timer are paused", canvas.width / 2, 98);
-
   const {
     panelWidth, panelHeight, gap, startX, panelY,
     panelSourceWidth, panelSourceHeight,
   } = getUpgradePanelLayout();
+
+  // Ease the title sign down 18 px over one second whenever this menu opens.
+  const signProgress = Math.max(0, Math.min(1, (performance.now() - upgradeMenuAnimationStart) / 1000));
+  const easedSignProgress = 1 - Math.pow(1 - signProgress, 3);
+  if (upgradeSignConfirmSheet) {
+    const signWidth = 96 * SPRITE_SCALE;
+    const signHeight = 41 * SPRITE_SCALE;
+    const signX = Math.round((canvas.width - signWidth) / 2);
+    const signY = panelY - 18 - signHeight - (18 * (1 - easedSignProgress));
+    ctx.drawImage(upgradeSignConfirmSheet, 0, 0, 96, 41, signX, signY, signWidth, signHeight);
+  }
 
   upgradeChoices.forEach((upgrade, index) => {
     const x = Math.round(startX + index * (panelWidth + gap));
@@ -1674,16 +1681,14 @@ function drawUpgradeScreen() {
 
   const confirmX = canvas.width / 2 - 115;
   const confirmY = 465;
-  ctx.fillStyle = selectedUpgradeIndex === null ? "#858b94" : "#238653";
-  ctx.fillRect(confirmX, confirmY, 230, 48);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(confirmX, confirmY, 230, 48);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 17px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("CONFIRM UPGRADE", canvas.width / 2, confirmY + 24);
+  if (upgradeSignConfirmSheet) {
+    const buttonWidth = 43 * SPRITE_SCALE;
+    const buttonHeight = 17 * SPRITE_SCALE;
+    const buttonX = Math.round(confirmX + (230 - buttonWidth) / 2);
+    const buttonY = Math.round(confirmY + (48 - buttonHeight) / 2);
+    const buttonSourceX = selectedUpgradeIndex === null ? 44 : 0;
+    ctx.drawImage(upgradeSignConfirmSheet, buttonSourceX, 42, 43, 17, buttonX, buttonY, buttonWidth, buttonHeight);
+  }
   ctx.restore();
 }
 
