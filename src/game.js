@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.40";
+const VERSION = "0.3.41";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -804,15 +804,22 @@ function spawnTarget(time, targetSprites) {
 
   const lifetime = TARGET_LIFETIME_MIN_MS +
     Math.random() * (TARGET_LIFETIME_MAX_MS - TARGET_LIFETIME_MIN_MS);
+  const targetRadius = Math.max(
+    targetSprites[selected.type].naturalWidth,
+    targetSprites[selected.type].naturalHeight
+  ) * SPRITE_SCALE / 2;
+  // The ship-back sprite extends from x=-48 to its scaled right edge.
+  // Keep each target's left edge to the right of that boundary.
+  const shipBackRight = -48 + (shipBackSprite ? shipBackSprite.naturalWidth * SPRITE_SCALE : 0);
+  const minTargetX = shipBackRight + targetRadius;
+  const maxTargetX = canvas.width - targetRadius;
+  const targetX = minTargetX + Math.random() * Math.max(0, maxTargetX - minTargetX);
   targets.push({
     ...selected,
     image: targetSprites[selected.type],
-    x: 255 + Math.random() * 665,
+    x: targetX,
     y: 65 + Math.random() * 390,
-    radius: Math.max(
-      targetSprites[selected.type].naturalWidth,
-      targetSprites[selected.type].naturalHeight
-    ) * SPRITE_SCALE / 2,
+    radius: targetRadius,
     age: 0,
     lifetime,
     bornAt: time,
@@ -1482,6 +1489,31 @@ function drawUpgradeScreen() {
     // The panel sheet is three equal horizontal frames: left, middle, right.
     // Select by displayed slot, not by the upgrade's ID.
     if (upgradePanelsSheet) {
+      if (selectedUpgradeIndex === index) {
+        // Build an alpha-based outline so it follows the panel artwork's
+        // actual transparent silhouette rather than a rectangular bounding box.
+        const outlineCanvas = document.createElement("canvas");
+        outlineCanvas.width = Math.ceil(panelWidth + 4);
+        outlineCanvas.height = Math.ceil(panelHeight + 4);
+        const outlineCtx = outlineCanvas.getContext("2d");
+        if (outlineCtx) {
+          for (let offsetY = -2; offsetY <= 2; offsetY++) {
+            for (let offsetX = -2; offsetX <= 2; offsetX++) {
+              if (offsetX === 0 && offsetY === 0) continue;
+              outlineCtx.drawImage(
+                upgradePanelsSheet,
+                index * panelSourceWidth, 0,
+                panelSourceWidth, panelSourceHeight,
+                2 + offsetX, 2 + offsetY, panelWidth, panelHeight,
+              );
+            }
+          }
+          outlineCtx.globalCompositeOperation = "source-in";
+          outlineCtx.fillStyle = "#00ff35";
+          outlineCtx.fillRect(0, 0, outlineCanvas.width, outlineCanvas.height);
+          ctx.drawImage(outlineCanvas, x - 2, panelY - 2);
+        }
+      }
       ctx.drawImage(
         upgradePanelsSheet,
         index * panelSourceWidth, 0,
@@ -1523,8 +1555,8 @@ function drawUpgradeScreen() {
       ctx.drawImage(
         upgradeDoodleSheet,
         0, upgradeId * frameHeight, frameWidth, frameHeight,
-        x + panelWidth - 15 - doodleWidth,
-        panelY + panelHeight - 87 - doodleHeight,
+        x + panelWidth - 15 - doodleWidth - (index === 1 ? 3 : 0),
+        panelY + panelHeight - 87 - doodleHeight - (index === 1 ? 3 : 0),
         doodleWidth, doodleHeight,
       );
     }
@@ -1590,10 +1622,10 @@ function drawUpgradeScreen() {
       let labelBottomY;
       if (index === 0) {
         labelX = x + 30;
-        labelBottomY = panelY + panelHeight - 15;
+        labelBottomY = panelY + panelHeight - 18;
       } else if (index === 1) {
         labelX = x + 72;
-        labelBottomY = panelY + panelHeight - 21;
+        labelBottomY = panelY + panelHeight - 18;
       } else {
         labelX = x + panelWidth - 30 - labelWidth;
         labelBottomY = panelY + panelHeight - 18;
@@ -1604,13 +1636,6 @@ function drawUpgradeScreen() {
         0, labelFrame * labelFrameHeight, labelFrameWidth, labelFrameHeight,
         labelX, labelY, labelWidth, labelHeight,
       );
-      if (isSelected) {
-        ctx.save();
-        ctx.strokeStyle = "#00ff35";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(labelX - 2, labelY - 2, labelWidth + 4, labelHeight + 4);
-        ctx.restore();
-      }
     }
   });
 
