@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.33";
+const VERSION = "0.3.34";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -171,6 +171,9 @@ const chargeBarOrangePath = "public/assets/sprites/UI/chargebar_orange.png";
 const chargeBarRedPath = "public/assets/sprites/UI/chargebar_red.png";
 const scoreWindowPath = "public/assets/sprites/UI/score_window.png";
 const timePausePath = "public/assets/sprites/UI/timepause_drpdown.png";
+const upgradePanelsPath = "public/assets/sprites/UI/upg_menu/upg_panels01.png";
+const upgradeTextArtPath = "public/assets/sprites/UI/upg_menu/upgrade-textart01.png";
+const upgradeIconsPath = "public/assets/sprites/UI/upg_menu/upgrade-icons01-Sheet.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -201,7 +204,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
@@ -217,6 +220,7 @@ async function startGame() {
       loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
       loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
       loadSprite(scoreWindowPath), loadSprite(timePausePath),
+      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
@@ -241,6 +245,9 @@ async function startGame() {
     expBarSprite = expBar; nextChargeWindowSprite = nextChargeWindow;
     chargeBarOrangeSprite = chargeBarOrange; chargeBarRedSprite = chargeBarRed;
     scoreWindowSprite = scoreWindow; timePauseSprite = timePause;
+    upgradePanelsSheet = upgradePanels;
+    upgradeTextArtSheet = upgradeTextArt;
+    upgradeIconsSheet = upgradeIcons;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
@@ -1338,62 +1345,14 @@ function awardPoints(points) {
 }
 
 const UPGRADE_DEFINITIONS = [
-  {
-    id: "faster-charge",
-    title: "Faster Charge",
-    description: "Charge your cannon 35% faster. Stacks with every pick.",
-    available: () => true,
-    apply: () => chargeUpgradeLevel++,
-  },
-  {
-    id: "more-targets",
-    title: "More Targets",
-    description: "Targets spawn 18% faster. Stacks with every pick.",
-    available: () => true,
-    apply: () => targetSpawnUpgradeLevel++,
-  },
-  {
-    id: "bigger-cannonballs",
-    title: "Bigger Cannonballs",
-    description: "Upgrade your cannonball to the next size.",
-    available: () => cannonballTier < cannonballSprites.length - 1,
-    apply: () => cannonballTier++,
-  },
-  {
-    id: "rarer-targets",
-    title: "Rarer Targets",
-    description: "Boost the odds of blue, green, and gold targets. Stacks.",
-    available: () => true,
-    apply: () => rareTargetUpgradeLevel++,
-  },
-  {
-    id: "split-shot",
-    title: "Split Shot",
-    description: "10% chance for each fired shot to become a splitting cannonball. Stacks; small shots cannot split.",
-    available: () => cannonballTier >= 1,
-    apply: () => splitShotLevel++,
-  },
-  {
-    id: "bounce-shot",
-    title: "Bounce Shot",
-    description: "10% chance for each fired shot to become a bounce ball. Stacks.",
-    available: () => true,
-    apply: () => bounceShotLevel++,
-  },
-  {
-    id: "bombs",
-    title: "Bombs!",
-    description: "5% chance for a shot to become a bomb, exploding with deadly shrapnel. Stacks.",
-    available: () => true,
-    apply: () => bombShotLevel++,
-  },
-  {
-    id: "laser-sight",
-    title: "Laser Sight",
-    description: "Attach a laser sight that shows a long-range shot trajectory. One-time upgrade.",
-    available: () => !laserSightOwned,
-    apply: () => { laserSightOwned = true; },
-  },
+  { id: "split-shot", title: "Split Shot", description: "10% chance for each fired shot to become a splitting cannonball. Stacks; small shots cannot split.", available: () => cannonballTier >= 1, apply: () => splitShotLevel++ },
+  { id: "bounce-shot", title: "Bounce Shot", description: "10% chance for each fired shot to become a bounce ball. Stacks.", available: () => true, apply: () => bounceShotLevel++ },
+  { id: "bombs", title: "Bombs!", description: "5% chance for a shot to become a bomb, exploding with deadly shrapnel. Stacks.", available: () => true, apply: () => bombShotLevel++ },
+  { id: "more-targets", title: "More Targets", description: "Targets spawn 18% faster. Stacks with every pick.", available: () => true, apply: () => targetSpawnUpgradeLevel++ },
+  { id: "rarer-targets", title: "Rarer Targets", description: "Boost the odds of blue, green, and gold targets. Stacks.", available: () => true, apply: () => rareTargetUpgradeLevel++ },
+  { id: "laser-sight", title: "Laser Sight", description: "Attach a laser sight that shows a long-range shot trajectory. One-time upgrade.", available: () => !laserSightOwned, apply: () => { laserSightOwned = true; } },
+  { id: "bigger-cannonballs", title: "Bigger Cannonballs", description: "Upgrade your cannonball to the next size.", available: () => cannonballTier < cannonballSprites.length - 1, apply: () => cannonballTier++ },
+  { id: "faster-charge", title: "Faster Charge", description: "Charge your cannon 35% faster. Stacks with every pick.", available: () => true, apply: () => chargeUpgradeLevel++ },
 ];
 
 function showUpgradeChoices() {
@@ -1415,11 +1374,21 @@ function shuffleArray(items) {
   return shuffled;
 }
 
+function getUpgradePanelLayout() {
+  const panelWidth = upgradePanelsSheet ? upgradePanelsSheet.naturalWidth / 3 * SPRITE_SCALE : 225;
+  const panelHeight = upgradePanelsSheet ? upgradePanelsSheet.naturalHeight * SPRITE_SCALE : 318;
+  const gap = 0;
+  const totalWidth = panelWidth * upgradeChoices.length + gap * Math.max(0, upgradeChoices.length - 1);
+  const startX = Math.floor((canvas.width - totalWidth) / 2);
+  const panelY = 150;
+  return { panelWidth, panelHeight, gap, startX, panelY };
+}
+
 function handleUpgradeChoice(point) {
   const confirmX = canvas.width / 2 - 115;
-  const confirmY = 405;
+  const confirmY = 480;
   if (selectedUpgradeIndex !== null && point.x >= confirmX && point.x <= confirmX + 230 &&
-      point.y >= confirmY && point.y <= confirmY + 54) {
+      point.y >= confirmY && point.y <= confirmY + 48) {
     upgradeChoices[selectedUpgradeIndex].apply();
     pendingUpgradePicks = Math.max(0, pendingUpgradePicks - 1);
     if (pendingUpgradePicks > 0) {
@@ -1432,17 +1401,11 @@ function handleUpgradeChoice(point) {
     return;
   }
 
-  const cardWidth = 250;
-  const gap = 18;
-  const totalWidth = cardWidth * upgradeChoices.length + gap * (upgradeChoices.length - 1);
-  const startX = (canvas.width - totalWidth) / 2;
-  const cardY = 190;
-  const cardHeight = 140;
-
+  const { panelWidth, panelHeight, gap, startX, panelY } = getUpgradePanelLayout();
   for (let i = 0; i < upgradeChoices.length; i++) {
-    const x = startX + i * (cardWidth + gap);
-    if (point.x >= x && point.x <= x + cardWidth &&
-        point.y >= cardY && point.y <= cardY + cardHeight) {
+    const x = startX + i * (panelWidth + gap);
+    if (point.x >= x && point.x <= x + panelWidth &&
+        point.y >= panelY && point.y <= panelY + panelHeight) {
       selectedUpgradeIndex = i;
       return;
     }
@@ -1488,57 +1451,109 @@ function drawUpgradeScreen() {
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "bold 32px sans-serif";
-  ctx.fillText("CHOOSE AN UPGRADE", canvas.width / 2, 125);
-  ctx.font = "16px sans-serif";
-  ctx.fillText("Gameplay and the round timer are paused", canvas.width / 2, 154);
+  ctx.font = "bold 28px sans-serif";
+  ctx.fillText("CHOOSE AN UPGRADE", canvas.width / 2, 62);
+  ctx.font = "15px sans-serif";
+  ctx.fillText("Gameplay and the round timer are paused", canvas.width / 2, 98);
 
-  const cardWidth = 250;
-  const gap = 18;
-  const totalWidth = cardWidth * upgradeChoices.length + gap * (upgradeChoices.length - 1);
-  const startX = (canvas.width - totalWidth) / 2;
-  const cardY = 190;
-  const cardHeight = 140;
+  const { panelWidth, panelHeight, gap, startX, panelY } = getUpgradePanelLayout();
+  const upgradeIds = ["split-shot", "bounce-shot", "bombs", "more-targets",
+    "rarer-targets", "laser-sight", "bigger-cannonballs", "faster-charge"];
 
   upgradeChoices.forEach((upgrade, index) => {
-    const x = startX + index * (cardWidth + gap);
-    ctx.fillStyle = "#f4f5f7";
-    ctx.fillRect(x, cardY, cardWidth, cardHeight);
-    ctx.strokeStyle = selectedUpgradeIndex === index ? "#19a974" : "#e0b33d";
-    ctx.lineWidth = selectedUpgradeIndex === index ? 6 : 3;
-    ctx.strokeRect(x, cardY, cardWidth, cardHeight);
+    const x = startX + index * (panelWidth + gap);
+    const id = upgradeIds.indexOf(upgrade.id);
+    if (upgradePanelsSheet) {
+      const sourceWidth = upgradePanelsSheet.naturalWidth / 3;
+      const sourceHeight = upgradePanelsSheet.naturalHeight;
+      ctx.drawImage(upgradePanelsSheet, index * sourceWidth, 0, sourceWidth, sourceHeight,
+        x, panelY, panelWidth, panelHeight);
+    } else {
+      ctx.fillStyle = "#f4f0d0";
+      ctx.fillRect(x, panelY, panelWidth, panelHeight);
+    }
 
-    ctx.fillStyle = "#263238";
-    ctx.font = "bold 19px sans-serif";
-    ctx.fillText(upgrade.title, x + cardWidth / 2, cardY + 38);
+    if (selectedUpgradeIndex === index) {
+      ctx.strokeStyle = "#19a974";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 2, panelY + 2, panelWidth - 4, panelHeight - 4);
+    }
 
-    ctx.font = "14px sans-serif";
-    wrapCanvasText(upgrade.description, x + cardWidth / 2, cardY + 76, cardWidth - 30, 20);
-    ctx.fillStyle = "#9a6b00";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillStyle = selectedUpgradeIndex === index ? "#147a52" : "#9a6b00";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillText(selectedUpgradeIndex === index ? "SELECTED" : "CLICK TO SELECT",
-      x + cardWidth / 2, cardY + 120);
+    // Text art and icons are both authored as evenly divided vertical strips.
+    if (id >= 0 && upgradeTextArtSheet) {
+      const frameHeight = upgradeTextArtSheet.naturalHeight / 8;
+      ctx.drawImage(upgradeTextArtSheet, 0, id * frameHeight,
+        upgradeTextArtSheet.naturalWidth, frameHeight,
+        x + 105, panelY + 39,
+        upgradeTextArtSheet.naturalWidth * SPRITE_SCALE, frameHeight * SPRITE_SCALE);
+    }
+    if (id >= 0 && upgradeIconsSheet) {
+      const frameHeight = upgradeIconsSheet.naturalHeight / 8;
+      ctx.drawImage(upgradeIconsSheet, 0, id * frameHeight,
+        upgradeIconsSheet.naturalWidth, frameHeight,
+        x + 30, panelY + 36,
+        upgradeIconsSheet.naturalWidth * SPRITE_SCALE, frameHeight * SPRITE_SCALE);
+    }
+
+    // The description/status text area is 78 x 72 logical pixels.
+    const textX = x + 27;
+    const textY = panelY + 144;
+    const textW = 78;
+    const textH = 72;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(textX, textY, textW, textH);
+    ctx.clip();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#33291d";
+    ctx.font = "9px sans-serif";
+    const words = upgrade.description.split(/\s+/);
+    let line = "";
+    let lineY = textY;
+    const lineHeight = 11;
+    for (const word of words) {
+      const candidate = line ? line + " " + word : word;
+      if (ctx.measureText(candidate).width > textW && line) {
+        ctx.fillText(line, textX, lineY);
+        line = word;
+        lineY += lineHeight;
+      } else {
+        line = candidate;
+      }
+      if (lineY + lineHeight > textY + textH - 13) break;
+    }
+    if (line && lineY + lineHeight <= textY + textH - 13) ctx.fillText(line, textX, lineY);
 
     const status = getUpgradeStatus(upgrade.id);
     if (status) {
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(status, x + cardWidth / 2, cardY + cardHeight + 22);
+      ctx.fillStyle = "#8a4f18";
+      ctx.font = "bold 8px sans-serif";
+      ctx.fillText(status, textX, textY + textH - 11, textW);
+    }
+    ctx.restore();
+
+    if (selectedUpgradeIndex === index) {
+      ctx.fillStyle = "#147a52";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillText("SELECTED", x + panelWidth / 2, panelY + panelHeight - 12);
     }
   });
 
   const confirmX = canvas.width / 2 - 115;
-  const confirmY = 405;
+  const confirmY = 480;
   ctx.fillStyle = selectedUpgradeIndex === null ? "#858b94" : "#238653";
-  ctx.fillRect(confirmX, confirmY, 230, 54);
+  ctx.fillRect(confirmX, confirmY, 230, 48);
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
-  ctx.strokeRect(confirmX, confirmY, 230, 54);
+  ctx.strokeRect(confirmX, confirmY, 230, 48);
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 18px sans-serif";
-  ctx.fillText("CONFIRM UPGRADE", canvas.width / 2, confirmY + 28);
+  ctx.font = "bold 17px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("CONFIRM UPGRADE", canvas.width / 2, confirmY + 24);
   ctx.restore();
 }
 
