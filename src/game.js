@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.35";
+const VERSION = "0.3.36";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -84,6 +84,7 @@ let sailSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
 let expBarSprite = null, nextChargeWindowSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
+let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
 let splitballSprites = [];
