@@ -1392,13 +1392,13 @@ function getUpgradePanelLayout() {
   const totalWidth = panelWidth * upgradeChoices.length +
     gap * Math.max(0, upgradeChoices.length - 1);
   const startX = Math.floor((canvas.width - totalWidth) / 2);
-  const panelY = 150;
+  const panelY = 135;
   return { panelWidth, panelHeight, gap, startX, panelY, panelSourceWidth, panelSourceHeight };
 }
 
 function handleUpgradeChoice(point) {
   const confirmX = canvas.width / 2 - 115;
-  const confirmY = 480;
+  const confirmY = 465;
   if (selectedUpgradeIndex !== null && point.x >= confirmX && point.x <= confirmX + 230 &&
       point.y >= confirmY && point.y <= confirmY + 48) {
     upgradeChoices[selectedUpgradeIndex].apply();
@@ -1527,8 +1527,8 @@ function drawUpgradeScreen() {
       ctx.drawImage(
         upgradeDoodleSheet,
         0, upgradeId * frameHeight, frameWidth, frameHeight,
-        x + panelWidth - 15 - (index > 0 ? 6 : 0) - doodleWidth,
-        panelY + panelHeight - 93 - doodleHeight,
+        x + panelWidth - 15 - doodleWidth,
+        panelY + panelHeight - 87 - doodleHeight,
         doodleWidth, doodleHeight,
       );
     }
@@ -1591,7 +1591,7 @@ function drawUpgradeScreen() {
   });
 
   const confirmX = canvas.width / 2 - 115;
-  const confirmY = 480;
+  const confirmY = 465;
   ctx.fillStyle = selectedUpgradeIndex === null ? "#858b94" : "#238653";
   ctx.fillRect(confirmX, confirmY, 230, 48);
   ctx.strokeStyle = "#ffffff";
