@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.56";
+const VERSION = "0.3.57";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1119,7 +1119,7 @@ function drawShipBackground() {
     const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
     const offset = ((bottomWavesScrollOffset % w) + w) % w;
     const firstX = -Math.round(offset);
-    const y = canvas.height - 27 - h + 81;
+    const y = canvas.height - 27 - h + 90;
     for (let x = firstX; x < canvas.width; x += w) {
       ctx.drawImage(bottomWavesSprite, x, y, w, h);
     }
