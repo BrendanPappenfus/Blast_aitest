@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.50";
+const VERSION = "0.3.51";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1054,7 +1054,7 @@ function drawScrollingBackground() {
     for (const object of horizonObjects) {
       const definition = HORIZON_OBJECT_DEFINITIONS[object.number - 1];
       ctx.drawImage(horizonObjectsSheet, definition.sourceX, 0, definition.width,
-        horizonObjectsSheet.naturalHeight, Math.round(object.x), oceanTopY - object.height,
+        horizonObjectsSheet.naturalHeight, Math.round(object.x - horizonGroupOffset), oceanTopY - object.height,
         object.width, object.height);
     }
     ctx.restore();
@@ -1314,8 +1314,8 @@ function drawBitmapText(image, glyphOrder, value, anchorX, baselineY, align = "l
   const glyphs = [...text].map((character) => glyphMap[character]).filter(Boolean);
   if (!glyphs.length) return;
   const spacingAfter = (index) => glyphOrder === COMBO_GLYPH_ORDER
-    ? (index === 0 ? 3 : -3) * scale
-    : 3 * scale;
+    ? (index === 0 ? 1 : -1)
+    : 1;
   const totalWidth = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
     glyphs.slice(0, -1).reduce((sum, glyph, index) => sum + spacingAfter(index), 0);
   let x = align === "right" ? anchorX - totalWidth :
@@ -1339,7 +1339,7 @@ function drawTimeScoreText(value, centerX, centerY) {
   if (!glyphs.length) return;
   const glyphHeight = timeScoreFontSprite.naturalHeight;
   const width = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
-    Math.max(0, glyphs.length - 1) * 3 * scale;
+    Math.max(0, glyphs.length - 1);
   let x = Math.round(centerX - width / 2);
   const y = Math.round(centerY - glyphHeight * scale / 2);
   ctx.save();
@@ -1347,7 +1347,7 @@ function drawTimeScoreText(value, centerX, centerY) {
   for (const [sourceX, sourceWidth] of glyphs) {
     ctx.drawImage(timeScoreFontSprite, sourceX, 0, sourceWidth, glyphHeight,
       x, y, sourceWidth * scale, glyphHeight * scale);
-    x += (sourceWidth + 3) * scale;
+    x += sourceWidth * scale + (glyphs.indexOf(glyphs.find(g => g[0] === sourceX && g[1] === sourceWidth)) < glyphs.length - 1 ? 1 : 0);
   }
   ctx.restore();
 }
