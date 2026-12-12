@@ -31,4 +31,4 @@ The example filename is illustrative; use the exact filename of each uploaded sp
 
 ## Current prototype
 
-The page displays a white game area with a simple circle as a temporary drawing test. This placeholder can be replaced as the game is built.
+This game is a work in progress, and is currently coded using AI for a class project. Art assets, direction, and ideas were all original.
