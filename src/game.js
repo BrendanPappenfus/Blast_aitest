@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.49";
+const VERSION = "0.3.50";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1323,10 +1323,10 @@ function drawBitmapText(image, glyphOrder, value, anchorX, baselineY, align = "l
   const y = baselineY - image.naturalHeight * scale;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  for (const [sourceX, sourceWidth] of glyphs) {
+  for (let glyphIndex = 0; glyphIndex < glyphs.length; glyphIndex++) {
+    const [sourceX, sourceWidth] = glyphs[glyphIndex];
     ctx.drawImage(image, sourceX, 0, sourceWidth, image.naturalHeight,
       Math.round(x), Math.round(y), sourceWidth * scale, image.naturalHeight * scale);
-    const glyphIndex = glyphs.findIndex((glyph) => glyph[0] === sourceX && glyph[1] === sourceWidth);
     x += sourceWidth * scale + (glyphIndex < glyphs.length - 1 ? spacingAfter(glyphIndex) : 0);
   }
   ctx.restore();
