@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.58";
+const VERSION = "0.3.59";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -945,8 +945,8 @@ function updateScrollingBackground(deltaSeconds) {
   } else {
     shipGroupBobTimer -= deltaSeconds;
     if (shipGroupBobTimer <= 0) {
-      shipGroupBobAmplitude = (Math.random() * 2 - 1) * 1.5;
-      shipGroupBobDuration = 2.4 + Math.random() * 1.2;
+      shipGroupBobAmplitude = (Math.random() * 2 - 1) * 9;
+      shipGroupBobDuration = 4.0 + Math.random() * 2.0;
       shipGroupBobElapsed = 0;
       shipGroupBobActive = true;
     }
@@ -1152,7 +1152,7 @@ function drawBottomWavesForeground() {
   const offset = ((bottomWavesScrollOffset % w) + w) % w;
   const firstX = -Math.round(offset);
   // Three screen pixels higher than the previous foreground placement.
-  const y = canvas.height - 27 - h + 87 + bottomWavesBobOffset;
+  const y = canvas.height - 27 - h + 78 + bottomWavesBobOffset;
   for (let x = firstX; x < canvas.width; x += w) {
     ctx.drawImage(bottomWavesSprite, x, y, w, h);
   }
