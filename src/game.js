@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.45";
+const VERSION = "0.3.46";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1653,7 +1653,7 @@ function drawUpgradeScreen() {
             }
           }
           outlineCtx.globalCompositeOperation = "source-in";
-          outlineCtx.fillStyle = "#c4f129";
+          outlineCtx.fillStyle = "#8fd032";
           outlineCtx.fillRect(0, 0, outlineCanvas.width, outlineCanvas.height);
           ctx.drawImage(outlineCanvas, x - 2, panelY - 2);
         }
