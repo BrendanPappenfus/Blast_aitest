@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.46";
+const VERSION = "0.3.47";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1023,6 +1023,10 @@ function drawScrollingBackground() {
     const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
     drawTiledBackgroundLayer(cloudsScrollSprite, cloudsScrollRenderOffset, canvas.height - 189 - height);
   }
+  // The slower water layers travel by much smaller fractions of a pixel per
+  // frame than clouds and birds. Interpolate their subpixel positions to avoid
+  // the visible stop-start cadence caused by nearest-neighbor position snapping.
+  ctx.imageSmoothingEnabled = true;
   if (oceanScrollSprite) {
     const height = oceanScrollSprite.naturalHeight * SPRITE_SCALE;
     drawTiledBackgroundLayer(oceanScrollSprite, oceanScrollRenderOffset, canvas.height - height);
@@ -1555,15 +1559,16 @@ function updateUpgradeMenuAmbience(dt) {
 
 function drawUpgradeMapBackground() {
   ctx.save();
-  ctx.fillStyle = "#080d18";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (upgradeMapSprite) {
     const tileWidth = upgradeMapSprite.naturalWidth * SPRITE_SCALE;
     const tileHeight = upgradeMapSprite.naturalHeight * SPRITE_SCALE;
     const fade = Math.max(0, Math.min(1, (performance.now() - upgradeMenuAnimationStart) / 500));
+    // Keep the live paused scene underneath; only the map artwork is translucent.
     ctx.globalAlpha = 0.8 * fade;
-    for (let x = -upgradeMapOffsetX; x < canvas.width; x += tileWidth) {
-      for (let y = -upgradeMapOffsetY; y < canvas.height; y += tileHeight) {
+    const offsetX = ((upgradeMapOffsetX % tileWidth) + tileWidth) % tileWidth;
+    const offsetY = ((upgradeMapOffsetY % tileHeight) + tileHeight) % tileHeight;
+    for (let x = -offsetX; x < canvas.width; x += tileWidth) {
+      for (let y = -offsetY; y < canvas.height; y += tileHeight) {
         ctx.drawImage(upgradeMapSprite, x, y, tileWidth, tileHeight);
       }
     }
@@ -1593,12 +1598,13 @@ function drawUpgradeRarityGlow(upgradeId, x, y, slot, sourceWidth, sourceHeight,
   const color = rarity === 2 ? UPGRADE_RARITY_GLOW_COLORS.rare :
     rarity === 3 ? UPGRADE_RARITY_GLOW_COLORS.epic : UPGRADE_RARITY_GLOW_COLORS.legendary;
   const elapsed = Math.max(0, performance.now() - upgradeMenuAnimationStart);
-  const flash = Math.exp(-elapsed / 260);
-  const strength = rarity === 2 ? 0.34 : rarity === 3 ? 0.62 : 1;
+  const flash = Math.exp(-elapsed / 620);
+  const strength = rarity === 2 ? 0.85 : rarity === 3 ? 1.15 : 1.45;
+  const persistentAlpha = rarity === 2 ? 0.48 : rarity === 3 ? 0.66 : 0.82;
   ctx.save();
-  ctx.globalAlpha = Math.min(1, 0.28 * strength + 0.72 * strength * flash);
+  ctx.globalAlpha = Math.min(1, persistentAlpha + (1 - persistentAlpha) * flash);
   ctx.shadowColor = color;
-  ctx.shadowBlur = (20 + 48 * flash) * strength;
+  ctx.shadowBlur = (46 + 90 * flash) * strength;
   ctx.drawImage(upgradePanelsSheet, slot * sourceWidth, 0, sourceWidth, sourceHeight, x, y, width, height);
   ctx.restore();
 }
