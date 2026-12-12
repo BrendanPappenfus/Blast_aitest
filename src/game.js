@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.51";
+const VERSION = "0.3.52";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1344,10 +1344,11 @@ function drawTimeScoreText(value, centerX, centerY) {
   const y = Math.round(centerY - glyphHeight * scale / 2);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  for (const [sourceX, sourceWidth] of glyphs) {
+  for (let glyphIndex = 0; glyphIndex < glyphs.length; glyphIndex++) {
+    const [sourceX, sourceWidth] = glyphs[glyphIndex];
     ctx.drawImage(timeScoreFontSprite, sourceX, 0, sourceWidth, glyphHeight,
       x, y, sourceWidth * scale, glyphHeight * scale);
-    x += sourceWidth * scale + (glyphs.indexOf(glyphs.find(g => g[0] === sourceX && g[1] === sourceWidth)) < glyphs.length - 1 ? 1 : 0);
+    x += sourceWidth * scale + (glyphIndex < glyphs.length - 1 ? 1 : 0);
   }
   ctx.restore();
 }
