@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.55";
+const VERSION = "0.3.56";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -465,7 +465,7 @@ function getCannonPivot(base) {
   const baseWidth = base.naturalWidth * SPRITE_SCALE;
   return {
     x: Math.round(player.x - baseWidth / 2 + STAND_PIVOT_X * SPRITE_SCALE),
-    y: Math.round(player.y + STAND_PIVOT_Y * SPRITE_SCALE + shipBobOffset),
+    y: Math.round(player.y + STAND_PIVOT_Y * SPRITE_SCALE + shipBobOffset - 9),
   };
 }
 
@@ -886,7 +886,10 @@ function updateScrollingBackground(deltaSeconds) {
   if (bottomWavesBobActive) {
     bottomWavesBobElapsed += deltaSeconds;
     const progress = Math.min(1, bottomWavesBobElapsed / bottomWavesBobDuration);
-    shipBobOffset = bottomWavesBobAmplitude * Math.sin(Math.PI * progress);
+    // Smootherstep eases both the start and finish, avoiding an abrupt-looking bob.
+    const easedProgress = progress * progress * progress *
+      (progress * (progress * 6 - 15) + 10);
+    shipBobOffset = bottomWavesBobAmplitude * easedProgress;
     if (progress >= 1) {
       shipBobOffset = 0;
       bottomWavesBobActive = false;
@@ -896,7 +899,7 @@ function updateScrollingBackground(deltaSeconds) {
     bottomWavesBobTimer -= deltaSeconds;
     if (bottomWavesBobTimer <= 0) {
       bottomWavesBobAmplitude = Math.random() < 0.5 ? -3 : 3;
-      bottomWavesBobDuration = 3.2 + Math.random() * 1.8;
+      bottomWavesBobDuration = 2.0 + Math.random() * 1.0;
       bottomWavesBobElapsed = 0;
       bottomWavesBobActive = true;
     }
@@ -1100,7 +1103,7 @@ function drawShipBackground() {
   // Extend ship-side artwork beyond the viewport so screen shake never exposes its edges.
   const sceneryLeft = -48;
   const sceneryBottom = canvas.height + 48;
-  ctx.translate(0, shipBobOffset);
+  ctx.translate(0, shipBobOffset - 9);
   if (shipRailingSprite) {
     const w = shipRailingSprite.naturalWidth * SPRITE_SCALE;
     const h = shipRailingSprite.naturalHeight * SPRITE_SCALE;
@@ -1116,7 +1119,7 @@ function drawShipBackground() {
     const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
     const offset = ((bottomWavesScrollOffset % w) + w) % w;
     const firstX = -Math.round(offset);
-    const y = canvas.height - 27 - h;
+    const y = canvas.height - 27 - h + 81;
     for (let x = firstX; x < canvas.width; x += w) {
       ctx.drawImage(bottomWavesSprite, x, y, w, h);
     }
@@ -2400,7 +2403,7 @@ function drawPlayer(barrel, base) {
   ctx.drawImage(
     base,
     Math.round(player.x - baseWidth / 2),
-    Math.round(player.y + shipBobOffset),
+    Math.round(player.y + shipBobOffset - 9),
     baseWidth,
     baseHeight,
   );
