@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.52";
+const VERSION = "0.3.53";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1314,8 +1314,8 @@ function drawBitmapText(image, glyphOrder, value, anchorX, baselineY, align = "l
   const glyphs = [...text].map((character) => glyphMap[character]).filter(Boolean);
   if (!glyphs.length) return;
   const spacingAfter = (index) => glyphOrder === COMBO_GLYPH_ORDER
-    ? (index === 0 ? 1 : -1)
-    : 1;
+    ? (index === 0 ? 3 : -3)
+    : 3;
   const totalWidth = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
     glyphs.slice(0, -1).reduce((sum, glyph, index) => sum + spacingAfter(index), 0);
   let x = align === "right" ? anchorX - totalWidth :
@@ -1339,7 +1339,7 @@ function drawTimeScoreText(value, centerX, centerY) {
   if (!glyphs.length) return;
   const glyphHeight = timeScoreFontSprite.naturalHeight;
   const width = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
-    Math.max(0, glyphs.length - 1);
+    Math.max(0, glyphs.length - 1) * 3;
   let x = Math.round(centerX - width / 2);
   const y = Math.round(centerY - glyphHeight * scale / 2);
   ctx.save();
@@ -1348,7 +1348,7 @@ function drawTimeScoreText(value, centerX, centerY) {
     const [sourceX, sourceWidth] = glyphs[glyphIndex];
     ctx.drawImage(timeScoreFontSprite, sourceX, 0, sourceWidth, glyphHeight,
       x, y, sourceWidth * scale, glyphHeight * scale);
-    x += sourceWidth * scale + (glyphIndex < glyphs.length - 1 ? 1 : 0);
+    x += sourceWidth * scale + (glyphIndex < glyphs.length - 1 ? 3 : 0);
   }
   ctx.restore();
 }
