@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.44";
+const VERSION = "0.3.45";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -116,7 +116,7 @@ let cloudsScrollRenderOffset = 0;
 let oceanScrollRenderOffset = 0;
 let bottomOceanScrollOffset = 0;
 let bottomOceanScrollRenderOffset = 0;
-const SCROLL_SMOOTHING = 18;
+const SCROLL_SMOOTHING = 28;
 const SKY_SCROLL_SPEED = 0.65;
 const CLOUDS_SCROLL_SPEED = 18;
 const WAVES_SCROLL_SPEED = 12;
@@ -946,7 +946,7 @@ function drawHorizonObjects(oceanTopY) {
     ctx.drawImage(
       horizonObjectsSheet,
       definition.sourceX, 0, definition.width, spriteHeight,
-      Math.round(object.x), Math.round(oceanTopY - object.height),
+      object.x, oceanTopY - object.height,
       object.width, object.height
     );
   }
@@ -997,7 +997,7 @@ function drawBirds() {
     if (!sheet) continue;
     const frameWidth = sheet.naturalWidth / BIRD_ANIMATIONS[bird.animation - 1].frameCount;
     ctx.drawImage(sheet, bird.frame * frameWidth, 0, frameWidth,
-      sheet.naturalHeight, Math.round(bird.x), Math.round(bird.y),
+      sheet.naturalHeight, bird.x, bird.y,
       bird.width, bird.height);
   }
 }
@@ -1013,7 +1013,7 @@ function drawScrollingBackground() {
     ctx.save();
     ctx.shadowColor = "rgba(255, 218, 112, 0.9)";
     ctx.shadowBlur = 28;
-    ctx.drawImage(sunSprite, Math.round(sunX), 27,
+    ctx.drawImage(sunSprite, sunX, 27,
       sunSprite.naturalWidth * SPRITE_SCALE,
       sunSprite.naturalHeight * SPRITE_SCALE);
     ctx.restore();
@@ -1039,7 +1039,7 @@ function drawScrollingBackground() {
     const y = canvas.height - 96 - height;
     // Keep the initial left edge at x=378; the following copy makes the loop seamless.
     for (let x = firstX; x < canvas.width; x += width) {
-      ctx.drawImage(wavesSprite, Math.round(x), y, width, height);
+      ctx.drawImage(wavesSprite, x, y, width, height);
     }
   }
   if (oceanScrollSprite) {
@@ -1579,7 +1579,7 @@ function drawUpgradeCoins() {
     const frame = UPGRADE_COIN_FRAMES[base.tier * 2 + (Math.floor(coin.age / 0.14) % 2)];
     const w = frame.width * SPRITE_SCALE, h = frame.height * SPRITE_SCALE;
     ctx.save();
-    ctx.translate(Math.round(coin.x), Math.round(coin.y));
+    ctx.translate(coin.x, coin.y);
     ctx.rotate(coin.rotation);
     ctx.drawImage(upgradeCoinSheet, frame.x, 0, frame.width, frame.height, -w / 2, -h / 2, w, h);
     ctx.restore();
@@ -1596,9 +1596,9 @@ function drawUpgradeRarityGlow(upgradeId, x, y, slot, sourceWidth, sourceHeight,
   const flash = Math.exp(-elapsed / 260);
   const strength = rarity === 2 ? 0.34 : rarity === 3 ? 0.62 : 1;
   ctx.save();
-  ctx.globalAlpha = Math.min(1, 0.12 * strength + 0.88 * strength * flash);
+  ctx.globalAlpha = Math.min(1, 0.28 * strength + 0.72 * strength * flash);
   ctx.shadowColor = color;
-  ctx.shadowBlur = (8 + 25 * flash) * strength;
+  ctx.shadowBlur = (20 + 48 * flash) * strength;
   ctx.drawImage(upgradePanelsSheet, slot * sourceWidth, 0, sourceWidth, sourceHeight, x, y, width, height);
   ctx.restore();
 }
