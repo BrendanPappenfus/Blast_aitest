@@ -80,6 +80,13 @@ let bottomWavesBobElapsed = 0;
 let bottomWavesBobDuration = 0;
 let bottomWavesBobHoldDuration = 0;
 let bottomWavesBobOffset = 0;
+let backBottomWavesScrollOffset = 0;
+let backBottomWavesBobTimer = 2 + Math.random() * 5;
+let backBottomWavesBobPhase = "idle";
+let backBottomWavesBobElapsed = 0;
+let backBottomWavesBobDuration = 0;
+let backBottomWavesBobHoldDuration = 0;
+let backBottomWavesBobOffset = 0;
 let shipGroupBobTimer = 3 + Math.random() * 2;
 let shipGroupBobElapsed = 0;
 let shipGroupBobDuration = 0;
@@ -888,15 +895,17 @@ function drawTiledBackgroundLayer(sprite, offset, y) {
 }
 
 function updateScrollingBackground(deltaSeconds) {
-  bottomWavesScrollOffset += 48 * deltaSeconds;
-  // Foreground waves occasionally lift 12 screen pixels, hold, then settle back.
+  // The rear layer travels left while the foreground layer travels right.
+  backBottomWavesScrollOffset += 48 * deltaSeconds;
+  bottomWavesScrollOffset -= 48 * deltaSeconds;
+  // Foreground waves ease slowly to their 12px lift, hold, then settle back.
   if (bottomWavesBobPhase === "idle") {
     bottomWavesBobTimer -= deltaSeconds;
     if (bottomWavesBobTimer <= 0) {
       if (Math.random() < 0.6) {
         bottomWavesBobPhase = "rising";
         bottomWavesBobElapsed = 0;
-        bottomWavesBobDuration = 0.22;
+        bottomWavesBobDuration = 1.5;
         bottomWavesBobHoldDuration = 2 + Math.random() * 2;
       } else {
         bottomWavesBobTimer = 4 + Math.random() * 4;
@@ -917,7 +926,7 @@ function updateScrollingBackground(deltaSeconds) {
     if (bottomWavesBobElapsed >= bottomWavesBobHoldDuration) {
       bottomWavesBobPhase = "falling";
       bottomWavesBobElapsed = 0;
-      bottomWavesBobDuration = 0.35;
+      bottomWavesBobDuration = 1.5;
     }
   } else if (bottomWavesBobPhase === "falling") {
     bottomWavesBobElapsed += deltaSeconds;
@@ -928,6 +937,48 @@ function updateScrollingBackground(deltaSeconds) {
       bottomWavesBobOffset = 0;
       bottomWavesBobPhase = "idle";
       bottomWavesBobTimer = 4 + Math.random() * 4;
+    }
+  }
+
+  // The rear wave layer has its own randomized bob cycle, independent of the foreground.
+  if (backBottomWavesBobPhase === "idle") {
+    backBottomWavesBobTimer -= deltaSeconds;
+    if (backBottomWavesBobTimer <= 0) {
+      if (Math.random() < 0.6) {
+        backBottomWavesBobPhase = "rising";
+        backBottomWavesBobElapsed = 0;
+        backBottomWavesBobDuration = 1.5;
+        backBottomWavesBobHoldDuration = 2 + Math.random() * 2;
+      } else {
+        backBottomWavesBobTimer = 4 + Math.random() * 4;
+      }
+    }
+  } else if (backBottomWavesBobPhase === "rising") {
+    backBottomWavesBobElapsed += deltaSeconds;
+    const p = Math.min(1, backBottomWavesBobElapsed / backBottomWavesBobDuration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    backBottomWavesBobOffset = -12 * eased;
+    if (p >= 1) {
+      backBottomWavesBobOffset = -12;
+      backBottomWavesBobPhase = "holding";
+      backBottomWavesBobElapsed = 0;
+    }
+  } else if (backBottomWavesBobPhase === "holding") {
+    backBottomWavesBobElapsed += deltaSeconds;
+    if (backBottomWavesBobElapsed >= backBottomWavesBobHoldDuration) {
+      backBottomWavesBobPhase = "falling";
+      backBottomWavesBobElapsed = 0;
+      backBottomWavesBobDuration = 1.5;
+    }
+  } else if (backBottomWavesBobPhase === "falling") {
+    backBottomWavesBobElapsed += deltaSeconds;
+    const p = Math.min(1, backBottomWavesBobElapsed / backBottomWavesBobDuration);
+    const eased = p * p * (3 - 2 * p);
+    backBottomWavesBobOffset = -12 * (1 - eased);
+    if (p >= 1) {
+      backBottomWavesBobOffset = 0;
+      backBottomWavesBobPhase = "idle";
+      backBottomWavesBobTimer = 4 + Math.random() * 4;
     }
   }
 
@@ -1143,6 +1194,22 @@ function drawScrollingBackground() {
   ctx.restore();
 }
 
+function drawBottomWavesBackground() {
+  if (!bottomWavesSprite) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 0.8;
+  const w = bottomWavesSprite.naturalWidth * SPRITE_SCALE;
+  const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
+  const offset = ((backBottomWavesScrollOffset % w) + w) % w;
+  const firstX = -Math.round(offset);
+  const y = canvas.height - 27 - h + 78 - 12 + backBottomWavesBobOffset;
+  for (let x = firstX; x < canvas.width; x += w) {
+    ctx.drawImage(bottomWavesSprite, x, y, w, h);
+  }
+  ctx.restore();
+}
+
 function drawBottomWavesForeground() {
   if (!bottomWavesSprite) return;
   ctx.save();
@@ -1213,6 +1280,7 @@ function drawScene(barrel, base) {
   }
 
   drawScrollingBackground();
+  drawBottomWavesBackground();
   drawShipBackground();
   drawTrajectoryGuides(barrel, base);
   drawSmokeParticles();
@@ -2302,6 +2370,13 @@ function resetRunState() {
   nextProjectile = rollNextProjectile();
   initializeHorizonObjects();
   bottomWavesScrollOffset = 0;
+  backBottomWavesScrollOffset = 0;
+  backBottomWavesBobTimer = 2 + Math.random() * 5;
+  backBottomWavesBobPhase = "idle";
+  backBottomWavesBobElapsed = 0;
+  backBottomWavesBobDuration = 0;
+  backBottomWavesBobHoldDuration = 0;
+  backBottomWavesBobOffset = 0;
   bottomWavesBobTimer = 4 + Math.random() * 4;
   bottomWavesBobPhase = "idle";
   bottomWavesBobElapsed = 0;
