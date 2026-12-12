@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.63";
+const VERSION = "0.3.64";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -522,11 +522,12 @@ function fireProjectile(barrel, base, cannonball) {
     const smokeCount = 1 + Math.round(power * 2);
     const smokeKick = 0.65 + power * 1.4;
     for (let i = 0; i < smokeCount; i++) {
-      const spreadX = (Math.random() - 0.5) * (28 + power * 30);
-      const spreadY = 25 + Math.random() * (25 + power * 35);
+      // Exhaust follows the freshly fired shot's direction, with the same
+      // power-scaled speed range as before and slight speed variation per puff.
+      const smokeSpeed = (35 + Math.random() * 45) * smokeKick;
       spawnSmoke(muzzleX, muzzleY,
-        (Math.cos(aimAngle + Math.PI) * (35 + Math.random() * 45) + spreadX + 22) * smokeKick,
-        (Math.sin(aimAngle + Math.PI) * (35 + Math.random() * 45) - spreadY) * smokeKick, "barrel");
+        Math.cos(aimAngle) * smokeSpeed,
+        Math.sin(aimAngle) * smokeSpeed, "barrel");
     }
   }
   const shotId = nextShotId++;
@@ -1335,7 +1336,7 @@ function drawBottomWavesForeground() {
   const offset = ((bottomWavesScrollOffset % w) + w) % w;
   const firstX = -Math.round(offset);
   // Three screen pixels higher than the previous foreground placement.
-  const y = canvas.height - 27 - h + 78 + bottomWavesBobOffset;
+  const y = canvas.height - 27 - h + 78 - 9 + bottomWavesBobOffset;
   for (let x = firstX; x < canvas.width; x += w) {
     ctx.drawImage(frontBottomWavesSprite, x, y, w, h);
   }
@@ -1413,8 +1414,8 @@ function drawScene(barrel, base) {
 
   drawScrollingBackground();
   drawBottomWavesBackground();
-  drawShipBackground();
   drawShipWaveDrag();
+  drawShipBackground();
   drawTrajectoryGuides(barrel, base);
   drawSmokeParticles();
   drawShrapnel();
@@ -1678,7 +1679,7 @@ function drawScore() {
     const width = endlessTimerTextSprite.naturalWidth * SPRITE_SCALE;
     const height = endlessTimerTextSprite.naturalHeight * SPRITE_SCALE;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(endlessTimerTextSprite, windowRight - 18 - width, windowTop + 27, width, height);
+    ctx.drawImage(endlessTimerTextSprite, windowRight - 18 - width + 6, windowTop + 27, width, height);
   }
 }
 
