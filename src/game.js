@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.47";
+const VERSION = "0.3.48";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -1023,23 +1023,21 @@ function drawScrollingBackground() {
     const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
     drawTiledBackgroundLayer(cloudsScrollSprite, cloudsScrollRenderOffset, canvas.height - 189 - height);
   }
-  // The slower water layers travel by much smaller fractions of a pixel per
-  // frame than clouds and birds. Interpolate their subpixel positions to avoid
-  // the visible stop-start cadence caused by nearest-neighbor position snapping.
-  ctx.imageSmoothingEnabled = true;
+  // Preserve crisp pixel edges on all water and horizon artwork.
+  ctx.imageSmoothingEnabled = false;
   if (oceanScrollSprite) {
     const height = oceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(oceanScrollSprite, oceanScrollRenderOffset, canvas.height - height);
+    drawTiledBackgroundLayer(oceanScrollSprite, Math.round(oceanScrollRenderOffset), canvas.height - height);
   }
   if (bottomOceanScrollSprite) {
     const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(bottomOceanScrollSprite, bottomOceanScrollRenderOffset, canvas.height + 48 - height);
+    drawTiledBackgroundLayer(bottomOceanScrollSprite, Math.round(bottomOceanScrollRenderOffset), canvas.height + 48 - height);
   }
   if (wavesSprite) {
     const width = wavesSprite.naturalWidth * SPRITE_SCALE;
     const height = wavesSprite.naturalHeight * SPRITE_SCALE;
     const offset = ((wavesScrollRenderOffset % width) + width) % width;
-    const firstX = 378 - offset;
+    const firstX = 378 - Math.round(offset);
     const y = canvas.height - 96 - height;
     // Keep the initial left edge at x=378; the following copy makes the loop seamless.
     for (let x = firstX; x < canvas.width; x += width) {
@@ -1048,7 +1046,15 @@ function drawScrollingBackground() {
   }
   if (oceanScrollSprite) {
     const oceanTopY = canvas.height - oceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawHorizonObjects(oceanTopY);
+    // Horizon objects move at the same crisp whole-pixel cadence as the water.
+    ctx.save();
+    for (const object of horizonObjects) {
+      const definition = HORIZON_OBJECT_DEFINITIONS[object.number - 1];
+      ctx.drawImage(horizonObjectsSheet, definition.sourceX, 0, definition.width,
+        horizonObjectsSheet.naturalHeight, Math.round(object.x), oceanTopY - object.height,
+        object.width, object.height);
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -1504,12 +1510,12 @@ function getUpgradeStatus(upgradeId) {
 const UPGRADE_RARITY_SCORES = [1, 5, 15, 25, 50];
 const UPGRADE_RARITY_GLOW_COLORS = { rare: "#73efe8", epic: "#d480bb", legendary: "#f8c53a" };
 const UPGRADE_COIN_FRAMES = [
-  { x: 0, width: 3, height: 5, tier: 0 },
-  { x: 4, width: 3, height: 5, tier: 0 },
-  { x: 8, width: 4, height: 6, tier: 1 },
-  { x: 13, width: 4, height: 6, tier: 1 },
-  { x: 18, width: 6, height: 7, tier: 2 },
-  { x: 25, width: 6, height: 7, tier: 2 },
+  { x: 0, width: 5, height: 5, tier: 0 },
+  { x: 6, width: 3, height: 5, tier: 0 },
+  { x: 10, width: 6, height: 6, tier: 1 },
+  { x: 17, width: 3, height: 6, tier: 1 },
+  { x: 21, width: 7, height: 7, tier: 2 },
+  { x: 29, width: 3, height: 7, tier: 2 },
 ];
 
 function getUpgradeRarityIndex(upgradeId) {
@@ -1647,6 +1653,7 @@ function drawUpgradeScreen() {
         outlineCanvas.height = Math.ceil(panelHeight + 4);
         const outlineCtx = outlineCanvas.getContext("2d");
         if (outlineCtx) {
+          outlineCtx.imageSmoothingEnabled = false;
           for (let offsetY = -2; offsetY <= 2; offsetY++) {
             for (let offsetX = -2; offsetX <= 2; offsetX++) {
               if (offsetX === 0 && offsetY === 0) continue;
@@ -1661,7 +1668,10 @@ function drawUpgradeScreen() {
           outlineCtx.globalCompositeOperation = "source-in";
           outlineCtx.fillStyle = "#8fd032";
           outlineCtx.fillRect(0, 0, outlineCanvas.width, outlineCanvas.height);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
           ctx.drawImage(outlineCanvas, x - 2, panelY - 2);
+          ctx.restore();
         }
       }
       ctx.drawImage(
