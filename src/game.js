@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.53";
+const VERSION = "0.3.54";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -72,6 +72,14 @@ let laserSightSprite = null;
 let skyScrollSprite = null;
 let sunSprite = null;
 let wavesSprite = null;
+let bottomWavesSprite = null;
+let bottomWavesScrollOffset = 0;
+let bottomWavesBobTimer = 2 + Math.random() * 3;
+let bottomWavesBobDuration = 0;
+let bottomWavesBobElapsed = 0;
+let bottomWavesBobAmplitude = 0;
+let bottomWavesBobActive = false;
+let shipBobOffset = 0;
 let horizonObjectsSheet = null;
 let horizonObjects = [];
 let horizonGroupOffset = 0;
@@ -90,7 +98,7 @@ let sailbarSprite = null;
 let sailSprite = null;
 let comboFontSprite = null;
 let timeScoreFontSprite = null;
-let expBarSprite = null, nextChargeWindowSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
+let expBarSprite = null, nextChargeWindowSprite = null, chargeBarBackSprite = null, chargeBarOrangeSprite = null, chargeBarRedSprite = null, scoreWindowSprite = null, timePauseSprite = null;
 let upgradePanelsSheet = null, upgradeTextArtSheet = null, upgradeIconsSheet = null, upgradeDoodleSheet = null, upgradeSelectTextSheet = null, upgradeSmalltypeIconsSheet = null, upgradeSignConfirmSheet = null;
 let cannonballTier = 0;
 let cannonballSprites = [];
@@ -161,6 +169,7 @@ const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
 const skyScrollPath = "public/assets/sprites/backgrounds/sky_scrollbg01.png";
 const sunPath = "public/assets/sprites/backgrounds/sun01.png";
 const wavesPath = "public/assets/sprites/backgrounds/waves_scroll01.png";
+const bottomWavesPath = "public/assets/sprites/backgrounds/ocean_bottomwaves01.png";
 const horizonObjectsPath = "public/assets/sprites/backgrounds/bg_horizon_obj.png";
 const birdsPaths = ["public/assets/sprites/backgrounds/birds_sheet01.png","public/assets/sprites/backgrounds/birds_sheet02.png","public/assets/sprites/backgrounds/birds_sheet03.png"];
 const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
@@ -175,6 +184,7 @@ const comboFontPath = "public/assets/sprites/UI/Combo_txtfont.png";
 const timeScoreFontPath = "public/assets/sprites/UI/timescore_txtfont.png";
 const expBarPath = "public/assets/sprites/UI/exp_bar.png";
 const nextChargeWindowPath = "public/assets/sprites/UI/next_chargewindow.png";
+const chargeBarBackPath = "public/assets/sprites/UI/chargebar_back.png";
 const chargeBarOrangePath = "public/assets/sprites/UI/chargebar_orange.png";
 const chargeBarRedPath = "public/assets/sprites/UI/chargebar_red.png";
 const scoreWindowPath = "public/assets/sprites/UI/score_window.png";
@@ -218,13 +228,13 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, bottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
       loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
       loadSprite(oceanScrollPath), loadSprite(bottomOceanScrollPath),
-      loadSprite(wavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
+      loadSprite(wavesPath), loadSprite(bottomWavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
@@ -232,7 +242,7 @@ async function startGame() {
       loadSprite(comboFontPath),
       loadSprite(timeScoreFontPath),
       loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
-      loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
+      loadSprite(chargeBarBackPath), loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
       loadSprite(scoreWindowPath), loadSprite(timePausePath),
       loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath), loadSprite(upgradeSmalltypeIconsPath), loadSprite(upgradeSignConfirmPath), loadSprite(upgradeMapPath), loadSprite(upgradeCoinPath),
       ...bombballPaths.map(loadSprite),
@@ -248,6 +258,7 @@ async function startGame() {
     oceanScrollSprite = oceanScroll;
     bottomOceanScrollSprite = bottomOceanScroll;
     wavesSprite = waves;
+    bottomWavesSprite = bottomWaves;
     horizonObjectsSheet = horizonSheet;
     birdsSheets = [birdSheet1, birdSheet2, birdSheet3];
     shipBackSprite = shipBack;
@@ -257,6 +268,7 @@ async function startGame() {
     comboFontSprite = comboFont;
     timeScoreFontSprite = timeScoreFont;
     expBarSprite = expBar; nextChargeWindowSprite = nextChargeWindow;
+    chargeBarBackSprite = chargeBarBack;
     chargeBarOrangeSprite = chargeBarOrange; chargeBarRedSprite = chargeBarRed;
     scoreWindowSprite = scoreWindow; timePauseSprite = timePause;
     upgradePanelsSheet = upgradePanels;
@@ -453,7 +465,7 @@ function getCannonPivot(base) {
   const baseWidth = base.naturalWidth * SPRITE_SCALE;
   return {
     x: Math.round(player.x - baseWidth / 2 + STAND_PIVOT_X * SPRITE_SCALE),
-    y: Math.round(player.y + STAND_PIVOT_Y * SPRITE_SCALE),
+    y: Math.round(player.y + STAND_PIVOT_Y * SPRITE_SCALE + shipBobOffset),
   };
 }
 
@@ -870,6 +882,25 @@ function drawTiledBackgroundLayer(sprite, offset, y) {
 }
 
 function updateScrollingBackground(deltaSeconds) {
+  bottomWavesScrollOffset += 16 * deltaSeconds;
+  if (bottomWavesBobActive) {
+    bottomWavesBobElapsed += deltaSeconds;
+    const progress = Math.min(1, bottomWavesBobElapsed / bottomWavesBobDuration);
+    shipBobOffset = bottomWavesBobAmplitude * Math.sin(Math.PI * progress);
+    if (progress >= 1) {
+      shipBobOffset = 0;
+      bottomWavesBobActive = false;
+      bottomWavesBobTimer = 2 + Math.random() * 4;
+    }
+  } else {
+    bottomWavesBobTimer -= deltaSeconds;
+    if (bottomWavesBobTimer <= 0) {
+      bottomWavesBobAmplitude = Math.random() < 0.5 ? -3 : 3;
+      bottomWavesBobDuration = 3.2 + Math.random() * 1.8;
+      bottomWavesBobElapsed = 0;
+      bottomWavesBobActive = true;
+    }
+  }
   if (skyScrollSprite) skyScrollOffset += SKY_SCROLL_SPEED * deltaSeconds;
   if (cloudsScrollSprite) cloudsScrollOffset += CLOUDS_SCROLL_SPEED * deltaSeconds;
   if (oceanScrollSprite) oceanScrollOffset += OCEAN_SCROLL_SPEED * deltaSeconds;
@@ -1069,6 +1100,7 @@ function drawShipBackground() {
   // Extend ship-side artwork beyond the viewport so screen shake never exposes its edges.
   const sceneryLeft = -48;
   const sceneryBottom = canvas.height + 48;
+  ctx.translate(0, shipBobOffset);
   if (shipRailingSprite) {
     const w = shipRailingSprite.naturalWidth * SPRITE_SCALE;
     const h = shipRailingSprite.naturalHeight * SPRITE_SCALE;
@@ -1078,6 +1110,16 @@ function drawShipBackground() {
     const w = shipBackSprite.naturalWidth * SPRITE_SCALE;
     const h = shipBackSprite.naturalHeight * SPRITE_SCALE;
     ctx.drawImage(shipBackSprite, sceneryLeft, sceneryBottom - h, w, h);
+  }
+  if (bottomWavesSprite) {
+    const w = bottomWavesSprite.naturalWidth * SPRITE_SCALE;
+    const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
+    const offset = ((bottomWavesScrollOffset % w) + w) % w;
+    const firstX = -Math.round(offset);
+    const y = canvas.height - 27 - h;
+    for (let x = firstX; x < canvas.width; x += w) {
+      ctx.drawImage(bottomWavesSprite, x, y, w, h);
+    }
   }
   if (sailbarSprite) {
     ctx.drawImage(sailbarSprite, sceneryLeft, 0,
@@ -2200,6 +2242,13 @@ function resetRunState() {
   charge = 0;
   nextProjectile = rollNextProjectile();
   initializeHorizonObjects();
+  bottomWavesScrollOffset = 0;
+  bottomWavesBobTimer = 2 + Math.random() * 3;
+  bottomWavesBobDuration = 0;
+  bottomWavesBobElapsed = 0;
+  bottomWavesBobAmplitude = 0;
+  bottomWavesBobActive = false;
+  shipBobOffset = 0;
   initializeBirds();
   sunX = 330 + Math.random() * 450;
 }
@@ -2351,7 +2400,7 @@ function drawPlayer(barrel, base) {
   ctx.drawImage(
     base,
     Math.round(player.x - baseWidth / 2),
-    Math.round(player.y),
+    Math.round(player.y + shipBobOffset),
     baseWidth,
     baseHeight,
   );
@@ -2369,6 +2418,10 @@ function drawChargeMeter(base) {
   const barW = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalWidth * SPRITE_SCALE : 61 * SPRITE_SCALE;
   const barH = chargeBarOrangeSprite ? chargeBarOrangeSprite.naturalHeight * SPRITE_SCALE : 9 * SPRITE_SCALE;
   const barSprite = fill >= 1 ? chargeBarRedSprite : chargeBarOrangeSprite;
+  if (chargeBarBackSprite) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(chargeBarBackSprite, barX, barY, barW, barH);
+  }
   if (barSprite) {
     ctx.save();
     ctx.beginPath();
