@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.59";
+const VERSION = "0.3.63";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -72,7 +72,14 @@ let laserSightSprite = null;
 let skyScrollSprite = null;
 let sunSprite = null;
 let wavesSprite = null;
-let bottomWavesSprite = null;
+let backBottomWavesSprite = null;
+let frontBottomWavesSprite = null;
+let shipWaveDragSprite = null;
+let shipWaveDragTime = 0;
+let smallSplashSprite = null, mediumSplashSprite = null, largeSplashSprite = null;
+let endlessTimerTextSprite = null, seafoamSprite = null;
+const waterSplashEffects = [];
+const seafoamParticles = [];
 let bottomWavesScrollOffset = 0;
 let bottomWavesBobTimer = 4 + Math.random() * 4;
 let bottomWavesBobPhase = "idle";
@@ -181,7 +188,14 @@ const basePath = "public/assets/sprites/cannon/cannon_stand01.png";
 const skyScrollPath = "public/assets/sprites/backgrounds/sky_scrollbg01.png";
 const sunPath = "public/assets/sprites/backgrounds/sun01.png";
 const wavesPath = "public/assets/sprites/backgrounds/waves_scroll01.png";
-const bottomWavesPath = "public/assets/sprites/backgrounds/ocean_bottomwaves01.png";
+const backBottomWavesPath = "public/assets/sprites/backgrounds/ocean_bottomwaves01.png";
+const frontBottomWavesPath = "public/assets/sprites/backgrounds/ocean_bottomwaves02.png";
+const shipWaveDragPath = "public/assets/sprites/effects/ship_wavedrag-Sheet.png";
+const smallSplashPath = "public/assets/sprites/effects/small_splash-Sheet.png";
+const mediumSplashPath = "public/assets/sprites/effects/med_splash-Sheet.png";
+const largeSplashPath = "public/assets/sprites/effects/large_splash-Sheet.png";
+const seafoamPath = "public/assets/sprites/projectiles/seafoam_proj01.png";
+const endlessTimerTextPath = "public/assets/sprites/UI/endless_timertext.png";
 const horizonObjectsPath = "public/assets/sprites/backgrounds/bg_horizon_obj.png";
 const birdsPaths = ["public/assets/sprites/backgrounds/birds_sheet01.png","public/assets/sprites/backgrounds/birds_sheet02.png","public/assets/sprites/backgrounds/birds_sheet03.png"];
 const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
@@ -239,22 +253,24 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, waves, bottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarBack, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, waves, backBottomWaves, frontBottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, shipWaveDrag, smallSplash, mediumSplash, largeSplash, seafoam, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarBack, chargeBarOrange, chargeBarRed, scoreWindow, timePause, endlessTimerText, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
       loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
       loadSprite(oceanScrollPath),
-      loadSprite(wavesPath), loadSprite(bottomWavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
+      loadSprite(wavesPath), loadSprite(backBottomWavesPath), loadSprite(frontBottomWavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
+      loadSprite(shipWaveDragPath), loadSprite(smallSplashPath), loadSprite(mediumSplashPath), loadSprite(largeSplashPath),
+      loadSprite(seafoamPath),
       loadSprite(fusePath), loadSprite(emberPath), loadSprite(shrapnelPath),
       loadSprite(smokePath), ...explosionPaths.map(loadSprite),
       loadSprite(comboFontPath),
       loadSprite(timeScoreFontPath),
       loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
       loadSprite(chargeBarBackPath), loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
-      loadSprite(scoreWindowPath), loadSprite(timePausePath),
+      loadSprite(scoreWindowPath), loadSprite(timePausePath), loadSprite(endlessTimerTextPath),
       loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath), loadSprite(upgradeSmalltypeIconsPath), loadSprite(upgradeSignConfirmPath), loadSprite(upgradeMapPath), loadSprite(upgradeCoinPath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
@@ -268,7 +284,13 @@ async function startGame() {
     cloudsScrollSprite = cloudsScroll;
     oceanScrollSprite = oceanScroll;
     wavesSprite = waves;
-    bottomWavesSprite = bottomWaves;
+    backBottomWavesSprite = backBottomWaves;
+    frontBottomWavesSprite = frontBottomWaves;
+    shipWaveDragSprite = shipWaveDrag;
+    smallSplashSprite = smallSplash;
+    mediumSplashSprite = mediumSplash;
+    largeSplashSprite = largeSplash;
+    seafoamSprite = seafoam;
     horizonObjectsSheet = horizonSheet;
     birdsSheets = [birdSheet1, birdSheet2, birdSheet3];
     shipBackSprite = shipBack;
@@ -280,7 +302,7 @@ async function startGame() {
     expBarSprite = expBar; nextChargeWindowSprite = nextChargeWindow;
     chargeBarBackSprite = chargeBarBack;
     chargeBarOrangeSprite = chargeBarOrange; chargeBarRedSprite = chargeBarRed;
-    scoreWindowSprite = scoreWindow; timePauseSprite = timePause;
+    scoreWindowSprite = scoreWindow; timePauseSprite = timePause; endlessTimerTextSprite = endlessTimerText;
     upgradePanelsSheet = upgradePanels;
     upgradeTextArtSheet = upgradeTextArt;
     upgradeIconsSheet = upgradeIcons;
@@ -498,12 +520,13 @@ function fireProjectile(barrel, base, cannonball) {
 
   if (smokeSheet) {
     const smokeCount = 1 + Math.round(power * 2);
+    const smokeKick = 0.65 + power * 1.4;
     for (let i = 0; i < smokeCount; i++) {
+      const spreadX = (Math.random() - 0.5) * (28 + power * 30);
+      const spreadY = 25 + Math.random() * (25 + power * 35);
       spawnSmoke(muzzleX, muzzleY,
-        Math.cos(aimAngle + Math.PI) * (35 + Math.random() * 45) +
-          (Math.random() - 0.5) * 35 + 22 + Math.random() * 8,
-        Math.sin(aimAngle + Math.PI) * (35 + Math.random() * 45) -
-          25 - Math.random() * 25, "barrel");
+        (Math.cos(aimAngle + Math.PI) * (35 + Math.random() * 45) + spreadX + 22) * smokeKick,
+        (Math.sin(aimAngle + Math.PI) * (35 + Math.random() * 45) - spreadY) * smokeKick, "barrel");
     }
   }
   const shotId = nextShotId++;
@@ -560,6 +583,7 @@ function gameLoop(time, barrel, base, targetSprites) {
   if (gameStarted && !gamePaused && !pauseMenuOpen && !devMenuOpen && !gameOver) {
     updateScrollingBackground(deltaSeconds);
     sailSwayTime += deltaSeconds;
+    shipWaveDragTime += deltaSeconds;
     if (!endlessMode) timeRemaining = Math.max(0, timeRemaining - deltaSeconds);
     if (!endlessMode && timeRemaining <= 0) {
       gameOver = true;
@@ -584,6 +608,7 @@ function gameLoop(time, barrel, base, targetSprites) {
 }
 
 function updateProjectiles(deltaSeconds) {
+  updateWaterEffects(deltaSeconds);
   updateSmokeParticles(deltaSeconds);
   updateEmberParticles(deltaSeconds);
   updateSmokeStreaks(deltaSeconds);
@@ -631,6 +656,9 @@ function updateProjectiles(deltaSeconds) {
       projectiles.splice(i, 1);
       detonateBomb(blast);
       continue;
+    }
+    if (!projectile.removeOnHit && previousY <= canvas.height && projectile.y > canvas.height) {
+      spawnWaterSplash(projectile.x, projectile.tier >= 2 ? "large" : "medium");
     }
     if (projectile.removeOnHit || projectile.x < -50 ||
         projectile.x > canvas.width + 50 || projectile.y > canvas.height + 50) {
@@ -732,6 +760,83 @@ function updateExplosionEffects(dt) {
   for(let i=explosionEffects.length-1;i>=0;i--){const e=explosionEffects[i];e.age+=dt;if(e.age>=e.frameCount*e.frameDuration)explosionEffects.splice(i,1);}
 }
 
+function randomInt(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function spawnSeafoamGroup(x, sourceX, sourceSize, count) {
+  for (let i = 0; i < count; i++) {
+    seafoamParticles.push({
+      x: x + (Math.random() - 0.5) * 22,
+      y: canvas.height + bottomWavesBobOffset - 3 - Math.random() * 8,
+      vx: (Math.random() - 0.5) * 110,
+      vy: -(85 + Math.random() * 155),
+      sourceX, sourceSize, age: 0, lifetime: 0.5 + Math.random(),
+    });
+  }
+}
+
+function spawnWaterSplash(x, size) {
+  const definitions = {
+    small: { image: smallSplashSprite, frames: 6 },
+    medium: { image: mediumSplashSprite, frames: 7 },
+    large: { image: largeSplashSprite, frames: 6 },
+  };
+  const d = definitions[size];
+  if (!d.image) return;
+  waterSplashEffects.push({
+    x: Math.round(x), bottom: Math.round(canvas.height + bottomWavesBobOffset),
+    image: d.image, frameCount: d.frames, age: 0, frameDuration: 0.1,
+  });
+  if (size === "small") spawnSeafoamGroup(x, 9, 1, randomInt(3, 5));
+  else if (size === "medium") {
+    spawnSeafoamGroup(x, 5, 3, randomInt(1, 2));
+    spawnSeafoamGroup(x, 9, 1, randomInt(3, 5));
+  } else {
+    spawnSeafoamGroup(x, 0, 4, randomInt(1, 2));
+    spawnSeafoamGroup(x, 5, 3, randomInt(3, 5));
+    spawnSeafoamGroup(x, 9, 1, randomInt(3, 5));
+  }
+}
+
+function updateWaterEffects(dt) {
+  for (let i = waterSplashEffects.length - 1; i >= 0; i--) {
+    const e = waterSplashEffects[i];
+    e.age += dt;
+    if (e.age >= e.frameCount * e.frameDuration) waterSplashEffects.splice(i, 1);
+  }
+  for (let i = seafoamParticles.length - 1; i >= 0; i--) {
+    const p = seafoamParticles[i];
+    p.age += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt + 0.5 * GRAVITY * 0.55 * dt * dt;
+    p.vy += GRAVITY * 0.55 * dt;
+    if (p.age >= p.lifetime) seafoamParticles.splice(i, 1);
+  }
+}
+
+function drawWaterEffects() {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (const p of seafoamParticles) {
+    const fade = Math.max(0, 1 - p.age / p.lifetime);
+    const size = p.sourceSize * SPRITE_SCALE;
+    ctx.globalAlpha = fade;
+    ctx.drawImage(seafoamSprite, p.sourceX, 0, p.sourceSize, p.sourceSize,
+      Math.round(p.x - size / 2), Math.round(p.y - size / 2), size, size);
+  }
+  for (const e of waterSplashEffects) {
+    const frameHeight = e.image.naturalHeight / e.frameCount;
+    const frame = Math.min(e.frameCount - 1, Math.floor(e.age / e.frameDuration));
+    const width = e.image.naturalWidth * SPRITE_SCALE;
+    const height = frameHeight * SPRITE_SCALE;
+    ctx.globalAlpha = 1;
+    ctx.drawImage(e.image, 0, frame * frameHeight, e.image.naturalWidth, frameHeight,
+      Math.round(e.x - width / 2), Math.round(e.bottom - height), width, height);
+  }
+  ctx.restore();
+}
+
 function updateShrapnel(dt) {
   for (let i = shrapnelPieces.length - 1; i >= 0; i--) {
     const p = shrapnelPieces[i], px = p.x, py = p.y;
@@ -768,6 +873,7 @@ function updateShrapnel(dt) {
         break;
       }
     }
+    if (!hit && py <= canvas.height && p.y > canvas.height) spawnWaterSplash(p.x, "small");
     if (hit || p.age >= p.lifetime || p.x < -40 || p.x > canvas.width + 40 || p.y > canvas.height + 40) {
       shrapnelPieces.splice(i, 1);
     }
@@ -1017,13 +1123,13 @@ function updateScrollingBackground(deltaSeconds) {
     }
   }
 
-  if (skyScrollSprite) skyScrollOffset += SKY_SCROLL_SPEED * deltaSeconds;
-  if (cloudsScrollSprite) cloudsScrollOffset += CLOUDS_SCROLL_SPEED * deltaSeconds;
-  if (oceanScrollSprite) oceanScrollOffset += OCEAN_SCROLL_SPEED * deltaSeconds;
-  if (wavesSprite) wavesScrollOffset += WAVES_SCROLL_SPEED * deltaSeconds;
+  if (skyScrollSprite) skyScrollOffset -= SKY_SCROLL_SPEED * deltaSeconds;
+  if (cloudsScrollSprite) cloudsScrollOffset -= CLOUDS_SCROLL_SPEED * deltaSeconds;
+  if (oceanScrollSprite) oceanScrollOffset -= OCEAN_SCROLL_SPEED * deltaSeconds;
+  if (wavesSprite) wavesScrollOffset -= WAVES_SCROLL_SPEED * deltaSeconds;
   if (sunSprite) {
-    sunX -= SKY_SCROLL_SPEED * deltaSeconds;
-    if (sunX + sunSprite.naturalWidth * SPRITE_SCALE < 0) sunX = 330 + Math.random() * 450;
+    sunX += SKY_SCROLL_SPEED * deltaSeconds;
+    if (sunX > canvas.width) sunX = -sunSprite.naturalWidth * SPRITE_SCALE - Math.random() * 450;
   }
 
   // Frame-rate-independent easing smooths small timing variations without changing
@@ -1069,9 +1175,9 @@ function initializeHorizonObjects() {
 
 function updateHorizonObjects(deltaSeconds) {
   // A shared group offset keeps every horizon sprite on the exact same pixel cadence.
-  horizonGroupOffset += HORIZON_OBJECT_SCROLL_SPEED * deltaSeconds;
+  horizonGroupOffset -= HORIZON_OBJECT_SCROLL_SPEED * deltaSeconds;
   horizonObjects = horizonObjects.filter((object) =>
-    object.x - horizonGroupOffset + object.width > 0
+    object.x - horizonGroupOffset < canvas.width
   );
 
   horizonSpawnTimer -= deltaSeconds;
@@ -1079,7 +1185,7 @@ function updateHorizonObjects(deltaSeconds) {
     const roll = 1 + Math.floor(Math.random() * 15);
     if (roll <= 10 && horizonObjectsSheet) {
       const object = createHorizonObject(roll, 0);
-      object.x = Math.round(canvas.width + object.width + horizonGroupOffset);
+      object.x = Math.round(-object.width + horizonGroupOffset);
       horizonObjects.push(object);
     }
     horizonSpawnTimer = 13 + Math.random() * 4;
@@ -1123,18 +1229,18 @@ function initializeBirds() {
 }
 function updateBirds(dt) {
   for (const bird of birds) {
-    bird.x -= bird.scrollSpeed * dt;
+    bird.x += bird.scrollSpeed * dt;
     bird.frameTimer += dt;
     while (bird.frameTimer >= bird.frameDuration) {
       bird.frameTimer -= bird.frameDuration;
       bird.frame = (bird.frame + 1) % BIRD_ANIMATIONS[bird.animation - 1].frameCount;
     }
   }
-  birds = birds.filter(bird => bird.x + bird.width > 0);
+  birds = birds.filter(bird => bird.x < canvas.width);
   birdsSpawnTimer -= dt;
   if (birdsSpawnTimer <= 0) {
     const roll = 1 + Math.floor(Math.random() * 4);
-    if (roll <= 3 && birdsSheets[roll - 1]) birds.push(createBird(roll, canvas.width + 1,
+    if (roll <= 3 && birdsSheets[roll - 1]) birds.push(createBird(roll, -birdsSheets[roll - 1].naturalWidth / BIRD_ANIMATIONS[roll - 1].frameCount * SPRITE_SCALE - 1,
       45 + Math.random() * 165));
     birdsSpawnTimer = 7 + Math.random() * 3;
   }
@@ -1204,35 +1310,52 @@ function drawScrollingBackground() {
 }
 
 function drawBottomWavesBackground() {
-  if (!bottomWavesSprite) return;
+  if (!backBottomWavesSprite) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = 0.8;
-  const w = bottomWavesSprite.naturalWidth * SPRITE_SCALE;
-  const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
+  ctx.globalAlpha = 1;
+  const w = backBottomWavesSprite.naturalWidth * SPRITE_SCALE;
+  const h = backBottomWavesSprite.naturalHeight * SPRITE_SCALE;
   const offset = ((backBottomWavesScrollOffset % w) + w) % w;
   const firstX = -Math.round(offset);
   const y = canvas.height - 27 - h + 78 - 21 + backBottomWavesBobOffset;
   for (let x = firstX; x < canvas.width; x += w) {
-    ctx.drawImage(bottomWavesSprite, x, y, w, h);
+    ctx.drawImage(backBottomWavesSprite, x, y, w, h);
   }
   ctx.restore();
 }
 
 function drawBottomWavesForeground() {
-  if (!bottomWavesSprite) return;
+  if (!frontBottomWavesSprite) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = 0.8;
-  const w = bottomWavesSprite.naturalWidth * SPRITE_SCALE;
-  const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
+  ctx.globalAlpha = 1;
+  const w = frontBottomWavesSprite.naturalWidth * SPRITE_SCALE;
+  const h = frontBottomWavesSprite.naturalHeight * SPRITE_SCALE;
   const offset = ((bottomWavesScrollOffset % w) + w) % w;
   const firstX = -Math.round(offset);
   // Three screen pixels higher than the previous foreground placement.
   const y = canvas.height - 27 - h + 78 + bottomWavesBobOffset;
   for (let x = firstX; x < canvas.width; x += w) {
-    ctx.drawImage(bottomWavesSprite, x, y, w, h);
+    ctx.drawImage(frontBottomWavesSprite, x, y, w, h);
   }
+  ctx.restore();
+}
+
+function drawShipWaveDrag() {
+  if (!shipWaveDragSprite || !gameStarted || gameOver) return;
+  const frameCount = 5;
+  const frameHeight = shipWaveDragSprite.naturalHeight / frameCount;
+  const frame = Math.floor(shipWaveDragTime / 0.1) % frameCount;
+  const width = shipWaveDragSprite.naturalWidth * SPRITE_SCALE;
+  const height = frameHeight * SPRITE_SCALE;
+  const shipRight = -48 + (shipBackSprite ? shipBackSprite.naturalWidth * SPRITE_SCALE : 0);
+  const x = Math.round(shipRight - 42);
+  const y = Math.round(canvas.height - height + bottomWavesBobOffset);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(shipWaveDragSprite, 0, frame * frameHeight,
+    shipWaveDragSprite.naturalWidth, frameHeight, x, y, width, height);
   ctx.restore();
 }
 
@@ -1291,6 +1414,7 @@ function drawScene(barrel, base) {
   drawScrollingBackground();
   drawBottomWavesBackground();
   drawShipBackground();
+  drawShipWaveDrag();
   drawTrajectoryGuides(barrel, base);
   drawSmokeParticles();
   drawShrapnel();
@@ -1349,6 +1473,7 @@ function drawScene(barrel, base) {
   drawExplosions();
   drawPlayer(barrel, base);
   drawScorePopups();
+  drawWaterEffects();
   // Foreground waves cover gameplay objects but remain behind the screen-space HUD.
   drawBottomWavesForeground();
   if (shaking) ctx.restore();
@@ -1547,9 +1672,13 @@ function drawScore() {
     const timerCenterX = canvas.width - 6 - (timePauseSprite ? timePauseSprite.naturalWidth * SPRITE_SCALE / 2 : 58);
     const timerCenterY = 33 + 18;
     drawTimeScoreText(formatTime(timeRemaining), timerCenterX, timerCenterY);
-  } else {
-    ctx.fillStyle="#21130f"; ctx.font="bold 12px monospace"; ctx.textAlign="center";
-    ctx.fillText("ENDLESS",canvas.width-58,60);
+  } else if (endlessTimerTextSprite && timePauseSprite) {
+    const windowRight = canvas.width - 6;
+    const windowTop = 12;
+    const width = endlessTimerTextSprite.naturalWidth * SPRITE_SCALE;
+    const height = endlessTimerTextSprite.naturalHeight * SPRITE_SCALE;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(endlessTimerTextSprite, windowRight - 18 - width, windowTop + 27, width, height);
   }
 }
 
@@ -2378,6 +2507,9 @@ function resetRunState() {
   charge = 0;
   nextProjectile = rollNextProjectile();
   initializeHorizonObjects();
+  shipWaveDragTime = 0;
+  waterSplashEffects.length = 0;
+  seafoamParticles.length = 0;
   bottomWavesScrollOffset = 0;
   backBottomWavesScrollOffset = 0;
   backBottomWavesBobDelay = -1;
