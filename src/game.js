@@ -888,8 +888,8 @@ function drawTiledBackgroundLayer(sprite, offset, y) {
 }
 
 function updateScrollingBackground(deltaSeconds) {
-  bottomWavesScrollOffset += 16 * deltaSeconds;
-  // Foreground waves occasionally lift 3 screen pixels, hold, then settle back.
+  bottomWavesScrollOffset += 48 * deltaSeconds;
+  // Foreground waves occasionally lift 12 screen pixels, hold, then settle back.
   if (bottomWavesBobPhase === "idle") {
     bottomWavesBobTimer -= deltaSeconds;
     if (bottomWavesBobTimer <= 0) {
@@ -906,9 +906,9 @@ function updateScrollingBackground(deltaSeconds) {
     bottomWavesBobElapsed += deltaSeconds;
     const p = Math.min(1, bottomWavesBobElapsed / bottomWavesBobDuration);
     const eased = 1 - Math.pow(1 - p, 3);
-    bottomWavesBobOffset = -3 * eased;
+    bottomWavesBobOffset = -12 * eased;
     if (p >= 1) {
-      bottomWavesBobOffset = -3;
+      bottomWavesBobOffset = -12;
       bottomWavesBobPhase = "holding";
       bottomWavesBobElapsed = 0;
     }
@@ -923,7 +923,7 @@ function updateScrollingBackground(deltaSeconds) {
     bottomWavesBobElapsed += deltaSeconds;
     const p = Math.min(1, bottomWavesBobElapsed / bottomWavesBobDuration);
     const eased = p * p * (3 - 2 * p);
-    bottomWavesBobOffset = -3 * (1 - eased);
+    bottomWavesBobOffset = -12 * (1 - eased);
     if (p >= 1) {
       bottomWavesBobOffset = 0;
       bottomWavesBobPhase = "idle";
@@ -1147,6 +1147,7 @@ function drawBottomWavesForeground() {
   if (!bottomWavesSprite) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 0.8;
   const w = bottomWavesSprite.naturalWidth * SPRITE_SCALE;
   const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
   const offset = ((bottomWavesScrollOffset % w) + w) % w;
