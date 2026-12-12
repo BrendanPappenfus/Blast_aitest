@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.54";
+const VERSION = "0.3.55";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -228,7 +228,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, bottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, bottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarBack, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
