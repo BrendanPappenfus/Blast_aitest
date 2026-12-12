@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.43";
+const VERSION = "0.3.44";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -55,6 +55,11 @@ let upgradeScroll = 0;
 let upgradeChoices = [];
 let selectedUpgradeIndex = null;
 let upgradeMenuAnimationStart = 0;
+let upgradeMapSprite = null;
+let upgradeCoinSheet = null;
+let upgradeMapOffsetX = 0, upgradeMapOffsetY = 0;
+let upgradeMapVelocityX = 0, upgradeMapVelocityY = 0;
+let upgradeCoins = [];
 let pendingUpgradePicks = 0;
 let chargeUpgradeLevel = 0;
 let targetSpawnUpgradeLevel = 0;
@@ -180,6 +185,8 @@ const upgradeDoodlePath = "public/assets/sprites/UI/upg_menu/upgrade_doodle_desc
 const upgradeSelectTextPath = "public/assets/sprites/UI/upg_menu/selected_text.png";
 const upgradeSmalltypeIconsPath = "public/assets/sprites/UI/upg_menu/upgrade-smalltype-icons01.png";
 const upgradeSignConfirmPath = "public/assets/sprites/UI/upg_menu/upgrade-sign_confirm01.png";
+const upgradeMapPath = "public/assets/sprites/backgrounds/mapBG01.png";
+const upgradeCoinPath = "public/assets/sprites/projectiles/coin-projectiles01.png";
 const cannonballPaths = [
   "public/assets/sprites/projectiles/cannonball_small01.png",
   "public/assets/sprites/projectiles/cannonball_medium01.png",
@@ -210,7 +217,7 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
@@ -226,7 +233,7 @@ async function startGame() {
       loadSprite(expBarPath), loadSprite(nextChargeWindowPath),
       loadSprite(chargeBarOrangePath), loadSprite(chargeBarRedPath),
       loadSprite(scoreWindowPath), loadSprite(timePausePath),
-      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath), loadSprite(upgradeSmalltypeIconsPath), loadSprite(upgradeSignConfirmPath),
+      loadSprite(upgradePanelsPath), loadSprite(upgradeTextArtPath), loadSprite(upgradeIconsPath), loadSprite(upgradeDoodlePath), loadSprite(upgradeSelectTextPath), loadSprite(upgradeSmalltypeIconsPath), loadSprite(upgradeSignConfirmPath), loadSprite(upgradeMapPath), loadSprite(upgradeCoinPath),
       ...bombballPaths.map(loadSprite),
       ...cannonballPaths.map(loadSprite),
       ...splitballPaths.map(loadSprite),
@@ -258,6 +265,8 @@ async function startGame() {
     upgradeSelectTextSheet = upgradeSelectText;
     upgradeSmalltypeIconsSheet = upgradeSmalltypeIcons;
     upgradeSignConfirmSheet = upgradeSignConfirm;
+    upgradeMapSprite = upgradeMap;
+    upgradeCoinSheet = upgradeCoinsSheet;
     fuseSprite = fuse; emberSheet = ember; shrapnelSheet = shrapnel;
     smokeSheet = smoke; explosionSheets = [explosion1, explosion2];
     let spriteIndex = 0;
@@ -521,6 +530,9 @@ function gameLoop(time, barrel, base, targetSprites) {
   const deltaSeconds = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, 0.04) : 0;
   lastFrameTime = time;
   screenShakeTime = Math.max(0, screenShakeTime - deltaSeconds);
+
+  if (gamePaused && upgradeChoices.length) updateUpgradeMenuAmbience(deltaSeconds);
+  else if (!upgradeChoices.length) upgradeCoins = [];
 
   if (gameStarted && !gamePaused && !pauseMenuOpen && !devMenuOpen && !gameOver) {
     updateScrollingBackground(deltaSeconds);
@@ -1381,6 +1393,7 @@ function showUpgradeChoices() {
   const available = UPGRADE_DEFINITIONS.filter((upgrade) => upgrade.available());
   upgradeChoices = shuffleArray(available).slice(0, Math.min(3, available.length));
   selectedUpgradeIndex = null;
+  startUpgradeMenuAmbience();
 }
 
 function shuffleArray(items) {
@@ -1426,7 +1439,7 @@ function getUpgradePanelLayout() {
 
 function handleUpgradeChoice(point) {
   const confirmX = canvas.width / 2 - 115;
-  const confirmY = 465;
+  const confirmY = 477;
   if (selectedUpgradeIndex !== null && point.x >= confirmX && point.x <= confirmX + 230 &&
       point.y >= confirmY && point.y <= confirmY + 48) {
     upgradeChoices[selectedUpgradeIndex].apply();
@@ -1483,10 +1496,117 @@ function getUpgradeStatus(upgradeId) {
   return statuses[upgradeId] || "";
 }
 
+
+const UPGRADE_RARITY_SCORES = [1, 5, 15, 25, 50];
+const UPGRADE_RARITY_GLOW_COLORS = { rare: "#73efe8", epic: "#d480bb", legendary: "#f8c53a" };
+const UPGRADE_COIN_FRAMES = [
+  { x: 0, width: 3, height: 5, tier: 0 },
+  { x: 4, width: 3, height: 5, tier: 0 },
+  { x: 8, width: 4, height: 6, tier: 1 },
+  { x: 13, width: 4, height: 6, tier: 1 },
+  { x: 18, width: 6, height: 7, tier: 2 },
+  { x: 25, width: 6, height: 7, tier: 2 },
+];
+
+function getUpgradeRarityIndex(upgradeId) {
+  return (UPGRADE_SMALLTYPE_ICON_INDICES[upgradeId] || [0])[0];
+}
+
+function startUpgradeMenuAmbience() {
+  const angle = Math.random() * Math.PI * 2;
+  const speed = 5 + Math.random() * 7;
+  const mapWidth = upgradeMapSprite ? upgradeMapSprite.naturalWidth * SPRITE_SCALE : canvas.width * 2;
+  const mapHeight = upgradeMapSprite ? upgradeMapSprite.naturalHeight * SPRITE_SCALE : canvas.height * 2;
+  upgradeMapOffsetX = Math.random() * mapWidth;
+  upgradeMapOffsetY = Math.random() * mapHeight;
+  upgradeMapVelocityX = Math.cos(angle) * speed;
+  upgradeMapVelocityY = Math.sin(angle) * speed;
+  const rarityScore = upgradeChoices.reduce((sum, upgrade) =>
+    sum + UPGRADE_RARITY_SCORES[getUpgradeRarityIndex(upgrade.id)], 0);
+  const coinAmount = 10 + rarityScore;
+  upgradeCoins = Array.from({ length: coinAmount }, () => {
+    const tier = Math.floor(Math.random() * 3);
+    const motionAngle = Math.random() * Math.PI;
+    const coinSpeed = 55 + Math.random() * 125;
+    return {
+      x: Math.random() * canvas.width, y: -Math.random() * 120 - 8,
+      vx: Math.cos(motionAngle) * coinSpeed, vy: Math.sin(motionAngle) * coinSpeed,
+      age: Math.random() * 0.14, rotation: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 2.8, frameIndex: tier * 2,
+    };
+  });
+}
+
+function updateUpgradeMenuAmbience(dt) {
+  const mapWidth = upgradeMapSprite ? upgradeMapSprite.naturalWidth * SPRITE_SCALE : canvas.width * 2;
+  const mapHeight = upgradeMapSprite ? upgradeMapSprite.naturalHeight * SPRITE_SCALE : canvas.height * 2;
+  upgradeMapOffsetX = ((upgradeMapOffsetX + upgradeMapVelocityX * dt) % mapWidth + mapWidth) % mapWidth;
+  upgradeMapOffsetY = ((upgradeMapOffsetY + upgradeMapVelocityY * dt) % mapHeight + mapHeight) % mapHeight;
+  for (let i = upgradeCoins.length - 1; i >= 0; i--) {
+    const coin = upgradeCoins[i];
+    coin.age += dt;
+    coin.x += coin.vx * dt;
+    coin.y += coin.vy * dt + 0.5 * 430 * dt * dt;
+    coin.vy += 430 * dt;
+    coin.rotation += coin.spin * dt;
+    if (coin.y > canvas.height + 30 || coin.x < -40 || coin.x > canvas.width + 40) upgradeCoins.splice(i, 1);
+  }
+}
+
+function drawUpgradeMapBackground() {
+  ctx.save();
+  ctx.fillStyle = "#080d18";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (upgradeMapSprite) {
+    const tileWidth = upgradeMapSprite.naturalWidth * SPRITE_SCALE;
+    const tileHeight = upgradeMapSprite.naturalHeight * SPRITE_SCALE;
+    const fade = Math.max(0, Math.min(1, (performance.now() - upgradeMenuAnimationStart) / 500));
+    ctx.globalAlpha = 0.8 * fade;
+    for (let x = -upgradeMapOffsetX; x < canvas.width; x += tileWidth) {
+      for (let y = -upgradeMapOffsetY; y < canvas.height; y += tileHeight) {
+        ctx.drawImage(upgradeMapSprite, x, y, tileWidth, tileHeight);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawUpgradeCoins() {
+  if (!upgradeCoinSheet) return;
+  ctx.save();
+  for (const coin of upgradeCoins) {
+    const base = UPGRADE_COIN_FRAMES[coin.frameIndex];
+    const frame = UPGRADE_COIN_FRAMES[base.tier * 2 + (Math.floor(coin.age / 0.14) % 2)];
+    const w = frame.width * SPRITE_SCALE, h = frame.height * SPRITE_SCALE;
+    ctx.save();
+    ctx.translate(Math.round(coin.x), Math.round(coin.y));
+    ctx.rotate(coin.rotation);
+    ctx.drawImage(upgradeCoinSheet, frame.x, 0, frame.width, frame.height, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawUpgradeRarityGlow(upgradeId, x, y, slot, sourceWidth, sourceHeight, width, height) {
+  const rarity = getUpgradeRarityIndex(upgradeId);
+  if (rarity < 2 || !upgradePanelsSheet) return;
+  const color = rarity === 2 ? UPGRADE_RARITY_GLOW_COLORS.rare :
+    rarity === 3 ? UPGRADE_RARITY_GLOW_COLORS.epic : UPGRADE_RARITY_GLOW_COLORS.legendary;
+  const elapsed = Math.max(0, performance.now() - upgradeMenuAnimationStart);
+  const flash = Math.exp(-elapsed / 260);
+  const strength = rarity === 2 ? 0.34 : rarity === 3 ? 0.62 : 1;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, 0.12 * strength + 0.88 * strength * flash);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = (8 + 25 * flash) * strength;
+  ctx.drawImage(upgradePanelsSheet, slot * sourceWidth, 0, sourceWidth, sourceHeight, x, y, width, height);
+  ctx.restore();
+}
+
 function drawUpgradeScreen() {
   ctx.save();
-  ctx.fillStyle = "rgba(15, 20, 30, 0.82)";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawUpgradeMapBackground();
+  drawUpgradeCoins();
 
   const {
     panelWidth, panelHeight, gap, startX, panelY,
@@ -1499,7 +1619,8 @@ function drawUpgradeScreen() {
   if (upgradeSignConfirmSheet) {
     const signWidth = 96 * SPRITE_SCALE;
     const signHeight = 41 * SPRITE_SCALE;
-    const signX = Math.round((canvas.width - signWidth) / 2);
+    const middlePanelX = Math.round(startX + Math.floor((upgradeChoices.length - 1) / 2) * (panelWidth + gap));
+    const signX = middlePanelX - 12;
     const signY = panelY - 18 - signHeight - (18 * (1 - easedSignProgress));
     ctx.drawImage(upgradeSignConfirmSheet, 0, 0, 96, 41, signX, signY, signWidth, signHeight);
   }
@@ -1511,6 +1632,7 @@ function drawUpgradeScreen() {
     // The panel sheet is three equal horizontal frames: left, middle, right.
     // Select by displayed slot, not by the upgrade's ID.
     if (upgradePanelsSheet) {
+      drawUpgradeRarityGlow(upgrade.id, x, panelY, index, panelSourceWidth, panelSourceHeight, panelWidth, panelHeight);
       if (selectedUpgradeIndex === index) {
         // Build an alpha-based outline so it follows the panel artwork's
         // actual transparent silhouette rather than a rectangular bounding box.
@@ -1531,7 +1653,7 @@ function drawUpgradeScreen() {
             }
           }
           outlineCtx.globalCompositeOperation = "source-in";
-          outlineCtx.fillStyle = "#00ff35";
+          outlineCtx.fillStyle = "#c4f129";
           outlineCtx.fillRect(0, 0, outlineCanvas.width, outlineCanvas.height);
           ctx.drawImage(outlineCanvas, x - 2, panelY - 2);
         }
@@ -1680,7 +1802,7 @@ function drawUpgradeScreen() {
   });
 
   const confirmX = canvas.width / 2 - 115;
-  const confirmY = 465;
+  const confirmY = 477;
   if (upgradeSignConfirmSheet) {
     const buttonWidth = 43 * SPRITE_SCALE;
     const buttonHeight = 17 * SPRITE_SCALE;
@@ -2031,6 +2153,7 @@ function resetRunState() {
   laserSightOwned = false;
   cannonballTier = 0;
   selectedUpgradeIndex = null;
+  upgradeCoins = [];
   targets = [];
   projectiles.length = 0;
   shrapnelPieces.length = 0;
