@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.57";
+const VERSION = "0.3.58";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -74,12 +74,18 @@ let sunSprite = null;
 let wavesSprite = null;
 let bottomWavesSprite = null;
 let bottomWavesScrollOffset = 0;
-let bottomWavesBobTimer = 2 + Math.random() * 3;
-let bottomWavesBobDuration = 0;
+let bottomWavesBobTimer = 4 + Math.random() * 4;
+let bottomWavesBobPhase = "idle";
 let bottomWavesBobElapsed = 0;
-let bottomWavesBobAmplitude = 0;
-let bottomWavesBobActive = false;
-let shipBobOffset = 0;
+let bottomWavesBobDuration = 0;
+let bottomWavesBobHoldDuration = 0;
+let bottomWavesBobOffset = 0;
+let shipGroupBobTimer = 3 + Math.random() * 2;
+let shipGroupBobElapsed = 0;
+let shipGroupBobDuration = 0;
+let shipGroupBobAmplitude = 0;
+let shipGroupBobActive = false;
+let shipGroupBobOffset = 0;
 let horizonObjectsSheet = null;
 let horizonObjects = [];
 let horizonGroupOffset = 0;
@@ -465,7 +471,7 @@ function getCannonPivot(base) {
   const baseWidth = base.naturalWidth * SPRITE_SCALE;
   return {
     x: Math.round(player.x - baseWidth / 2 + STAND_PIVOT_X * SPRITE_SCALE),
-    y: Math.round(player.y + STAND_PIVOT_Y * SPRITE_SCALE + shipBobOffset - 9),
+    y: Math.round(player.y + STAND_PIVOT_Y * SPRITE_SCALE + shipGroupBobOffset),
   };
 }
 
@@ -883,25 +889,66 @@ function drawTiledBackgroundLayer(sprite, offset, y) {
 
 function updateScrollingBackground(deltaSeconds) {
   bottomWavesScrollOffset += 16 * deltaSeconds;
-  if (bottomWavesBobActive) {
-    bottomWavesBobElapsed += deltaSeconds;
-    const progress = Math.min(1, bottomWavesBobElapsed / bottomWavesBobDuration);
-    // Smootherstep eases both the start and finish, avoiding an abrupt-looking bob.
-    const easedProgress = progress * progress * progress *
-      (progress * (progress * 6 - 15) + 10);
-    shipBobOffset = bottomWavesBobAmplitude * easedProgress;
-    if (progress >= 1) {
-      shipBobOffset = 0;
-      bottomWavesBobActive = false;
-      bottomWavesBobTimer = 2 + Math.random() * 4;
-    }
-  } else {
+  // Foreground waves occasionally lift 3 screen pixels, hold, then settle back.
+  if (bottomWavesBobPhase === "idle") {
     bottomWavesBobTimer -= deltaSeconds;
     if (bottomWavesBobTimer <= 0) {
-      bottomWavesBobAmplitude = Math.random() < 0.5 ? -3 : 3;
-      bottomWavesBobDuration = 2.0 + Math.random() * 1.0;
+      if (Math.random() < 0.6) {
+        bottomWavesBobPhase = "rising";
+        bottomWavesBobElapsed = 0;
+        bottomWavesBobDuration = 0.22;
+        bottomWavesBobHoldDuration = 2 + Math.random() * 2;
+      } else {
+        bottomWavesBobTimer = 4 + Math.random() * 4;
+      }
+    }
+  } else if (bottomWavesBobPhase === "rising") {
+    bottomWavesBobElapsed += deltaSeconds;
+    const p = Math.min(1, bottomWavesBobElapsed / bottomWavesBobDuration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    bottomWavesBobOffset = -3 * eased;
+    if (p >= 1) {
+      bottomWavesBobOffset = -3;
+      bottomWavesBobPhase = "holding";
       bottomWavesBobElapsed = 0;
-      bottomWavesBobActive = true;
+    }
+  } else if (bottomWavesBobPhase === "holding") {
+    bottomWavesBobElapsed += deltaSeconds;
+    if (bottomWavesBobElapsed >= bottomWavesBobHoldDuration) {
+      bottomWavesBobPhase = "falling";
+      bottomWavesBobElapsed = 0;
+      bottomWavesBobDuration = 0.35;
+    }
+  } else if (bottomWavesBobPhase === "falling") {
+    bottomWavesBobElapsed += deltaSeconds;
+    const p = Math.min(1, bottomWavesBobElapsed / bottomWavesBobDuration);
+    const eased = p * p * (3 - 2 * p);
+    bottomWavesBobOffset = -3 * (1 - eased);
+    if (p >= 1) {
+      bottomWavesBobOffset = 0;
+      bottomWavesBobPhase = "idle";
+      bottomWavesBobTimer = 4 + Math.random() * 4;
+    }
+  }
+
+  // The ship gently shifts vertically on an independent, randomized tween.
+  if (shipGroupBobActive) {
+    shipGroupBobElapsed += deltaSeconds;
+    const p = Math.min(1, shipGroupBobElapsed / shipGroupBobDuration);
+    const eased = p * p * (3 - 2 * p);
+    shipGroupBobOffset = shipGroupBobAmplitude * Math.sin(Math.PI * eased);
+    if (p >= 1) {
+      shipGroupBobOffset = 0;
+      shipGroupBobActive = false;
+      shipGroupBobTimer = 3 + Math.random() * 2;
+    }
+  } else {
+    shipGroupBobTimer -= deltaSeconds;
+    if (shipGroupBobTimer <= 0) {
+      shipGroupBobAmplitude = (Math.random() * 2 - 1) * 1.5;
+      shipGroupBobDuration = 2.4 + Math.random() * 1.2;
+      shipGroupBobElapsed = 0;
+      shipGroupBobActive = true;
     }
   }
   if (skyScrollSprite) skyScrollOffset += SKY_SCROLL_SPEED * deltaSeconds;
@@ -1096,6 +1143,22 @@ function drawScrollingBackground() {
   ctx.restore();
 }
 
+function drawBottomWavesForeground() {
+  if (!bottomWavesSprite) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  const w = bottomWavesSprite.naturalWidth * SPRITE_SCALE;
+  const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
+  const offset = ((bottomWavesScrollOffset % w) + w) % w;
+  const firstX = -Math.round(offset);
+  // Three screen pixels higher than the previous foreground placement.
+  const y = canvas.height - 27 - h + 87 + bottomWavesBobOffset;
+  for (let x = firstX; x < canvas.width; x += w) {
+    ctx.drawImage(bottomWavesSprite, x, y, w, h);
+  }
+  ctx.restore();
+}
+
 function drawShipBackground() {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1103,7 +1166,7 @@ function drawShipBackground() {
   // Extend ship-side artwork beyond the viewport so screen shake never exposes its edges.
   const sceneryLeft = -48;
   const sceneryBottom = canvas.height + 48;
-  ctx.translate(0, shipBobOffset - 9);
+  ctx.translate(0, shipGroupBobOffset);
   if (shipRailingSprite) {
     const w = shipRailingSprite.naturalWidth * SPRITE_SCALE;
     const h = shipRailingSprite.naturalHeight * SPRITE_SCALE;
@@ -1113,16 +1176,6 @@ function drawShipBackground() {
     const w = shipBackSprite.naturalWidth * SPRITE_SCALE;
     const h = shipBackSprite.naturalHeight * SPRITE_SCALE;
     ctx.drawImage(shipBackSprite, sceneryLeft, sceneryBottom - h, w, h);
-  }
-  if (bottomWavesSprite) {
-    const w = bottomWavesSprite.naturalWidth * SPRITE_SCALE;
-    const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
-    const offset = ((bottomWavesScrollOffset % w) + w) % w;
-    const firstX = -Math.round(offset);
-    const y = canvas.height - 27 - h + 90;
-    for (let x = firstX; x < canvas.width; x += w) {
-      ctx.drawImage(bottomWavesSprite, x, y, w, h);
-    }
   }
   if (sailbarSprite) {
     ctx.drawImage(sailbarSprite, sceneryLeft, 0,
@@ -1218,6 +1271,8 @@ function drawScene(barrel, base) {
   drawExplosions();
   drawPlayer(barrel, base);
   drawScorePopups();
+  // Foreground waves cover gameplay objects but remain behind the screen-space HUD.
+  drawBottomWavesForeground();
   if (shaking) ctx.restore();
 
   // Screen-space UI is intentionally excluded from the bomb shake.
@@ -2246,12 +2301,18 @@ function resetRunState() {
   nextProjectile = rollNextProjectile();
   initializeHorizonObjects();
   bottomWavesScrollOffset = 0;
-  bottomWavesBobTimer = 2 + Math.random() * 3;
-  bottomWavesBobDuration = 0;
+  bottomWavesBobTimer = 4 + Math.random() * 4;
+  bottomWavesBobPhase = "idle";
   bottomWavesBobElapsed = 0;
-  bottomWavesBobAmplitude = 0;
-  bottomWavesBobActive = false;
-  shipBobOffset = 0;
+  bottomWavesBobDuration = 0;
+  bottomWavesBobHoldDuration = 0;
+  bottomWavesBobOffset = 0;
+  shipGroupBobTimer = 3 + Math.random() * 2;
+  shipGroupBobElapsed = 0;
+  shipGroupBobDuration = 0;
+  shipGroupBobAmplitude = 0;
+  shipGroupBobActive = false;
+  shipGroupBobOffset = 0;
   initializeBirds();
   sunX = 330 + Math.random() * 450;
 }
@@ -2403,7 +2464,7 @@ function drawPlayer(barrel, base) {
   ctx.drawImage(
     base,
     Math.round(player.x - baseWidth / 2),
-    Math.round(player.y + shipBobOffset - 9),
+    Math.round(player.y + shipGroupBobOffset),
     baseWidth,
     baseHeight,
   );
