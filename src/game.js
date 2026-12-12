@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.48";
+const VERSION = "0.3.49";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -74,6 +74,7 @@ let sunSprite = null;
 let wavesSprite = null;
 let horizonObjectsSheet = null;
 let horizonObjects = [];
+let horizonGroupOffset = 0;
 let horizonSpawnTimer = 15;
 let birdsSheets = [];
 let birds = [];
@@ -904,6 +905,7 @@ function createHorizonObject(number, x) {
 
 function initializeHorizonObjects() {
   horizonObjects = [];
+  horizonGroupOffset = 0;
   const count = 2 + Math.floor(Math.random() * 4);
   const slotWidth = canvas.width / count;
   for (let i = 0; i < count; i++) {
@@ -911,9 +913,9 @@ function initializeHorizonObjects() {
     const object = createHorizonObject(number, 0);
     const slotLeft = i * slotWidth + 6;
     const slotRight = (i + 1) * slotWidth - object.width - 6;
-    object.x = slotRight >= slotLeft
+    object.x = Math.round(slotRight >= slotLeft
       ? slotLeft + Math.random() * (slotRight - slotLeft)
-      : i * slotWidth;
+      : i * slotWidth);
     horizonObjects.push(object);
   }
   horizonObjects.sort((a, b) => a.x - b.x);
@@ -921,17 +923,18 @@ function initializeHorizonObjects() {
 }
 
 function updateHorizonObjects(deltaSeconds) {
-  for (const object of horizonObjects) {
-    object.x -= HORIZON_OBJECT_SCROLL_SPEED * deltaSeconds;
-  }
-  horizonObjects = horizonObjects.filter((object) => object.x + object.width > 0);
+  // A shared group offset keeps every horizon sprite on the exact same pixel cadence.
+  horizonGroupOffset += HORIZON_OBJECT_SCROLL_SPEED * deltaSeconds;
+  horizonObjects = horizonObjects.filter((object) =>
+    object.x - horizonGroupOffset + object.width > 0
+  );
 
   horizonSpawnTimer -= deltaSeconds;
   if (horizonSpawnTimer <= 0) {
     const roll = 1 + Math.floor(Math.random() * 15);
     if (roll <= 10 && horizonObjectsSheet) {
       const object = createHorizonObject(roll, 0);
-      object.x = canvas.width + object.width;
+      object.x = Math.round(canvas.width + object.width + horizonGroupOffset);
       horizonObjects.push(object);
     }
     horizonSpawnTimer = 13 + Math.random() * 4;
@@ -946,7 +949,7 @@ function drawHorizonObjects(oceanTopY) {
     ctx.drawImage(
       horizonObjectsSheet,
       definition.sourceX, 0, definition.width, spriteHeight,
-      object.x, oceanTopY - object.height,
+      Math.round(object.x - horizonGroupOffset), oceanTopY - object.height,
       object.width, object.height
     );
   }
@@ -1307,12 +1310,14 @@ function drawBitmapText(image, glyphOrder, value, anchorX, baselineY, align = "l
   if (!image) return;
   const text = String(value);
   const scale = SPRITE_SCALE;
-  const spacing = 3 * scale;
   const glyphMap = getPixelGlyphMap(image, glyphOrder);
   const glyphs = [...text].map((character) => glyphMap[character]).filter(Boolean);
   if (!glyphs.length) return;
+  const spacingAfter = (index) => glyphOrder === COMBO_GLYPH_ORDER
+    ? (index === 0 ? 3 : -3) * scale
+    : 3 * scale;
   const totalWidth = glyphs.reduce((sum, glyph) => sum + glyph[1] * scale, 0) +
-    Math.max(0, glyphs.length - 1) * spacing;
+    glyphs.slice(0, -1).reduce((sum, glyph, index) => sum + spacingAfter(index), 0);
   let x = align === "right" ? anchorX - totalWidth :
     align === "center" ? anchorX - totalWidth / 2 : anchorX;
   const y = baselineY - image.naturalHeight * scale;
@@ -1321,7 +1326,8 @@ function drawBitmapText(image, glyphOrder, value, anchorX, baselineY, align = "l
   for (const [sourceX, sourceWidth] of glyphs) {
     ctx.drawImage(image, sourceX, 0, sourceWidth, image.naturalHeight,
       Math.round(x), Math.round(y), sourceWidth * scale, image.naturalHeight * scale);
-    x += (sourceWidth + 3) * scale;
+    const glyphIndex = glyphs.findIndex((glyph) => glyph[0] === sourceX && glyph[1] === sourceWidth);
+    x += sourceWidth * scale + (glyphIndex < glyphs.length - 1 ? spacingAfter(glyphIndex) : 0);
   }
   ctx.restore();
 }
