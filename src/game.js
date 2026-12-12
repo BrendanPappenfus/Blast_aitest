@@ -81,13 +81,15 @@ let bottomWavesBobDuration = 0;
 let bottomWavesBobHoldDuration = 0;
 let bottomWavesBobOffset = 0;
 let backBottomWavesScrollOffset = 0;
-let backBottomWavesBobTimer = 2 + Math.random() * 5;
+let backBottomWavesBobDelay = -1;
 let backBottomWavesBobPhase = "idle";
 let backBottomWavesBobElapsed = 0;
 let backBottomWavesBobDuration = 0;
 let backBottomWavesBobHoldDuration = 0;
 let backBottomWavesBobOffset = 0;
-let shipGroupBobTimer = 3 + Math.random() * 2;
+let shipGroupBobDelay = -1;
+let shipGroupBobPhase = "idle";
+let shipGroupBobHoldDuration = 0;
 let shipGroupBobElapsed = 0;
 let shipGroupBobDuration = 0;
 let shipGroupBobAmplitude = 0;
@@ -104,7 +106,6 @@ let sailSwayTime = 0;
 let sunX = 327;
 let cloudsScrollSprite = null;
 let oceanScrollSprite = null;
-let bottomOceanScrollSprite = null;
 let shipBackSprite = null;
 let shipRailingSprite = null;
 let sailbarSprite = null;
@@ -136,8 +137,6 @@ let oceanScrollOffset = 0;
 let skyScrollRenderOffset = 0;
 let cloudsScrollRenderOffset = 0;
 let oceanScrollRenderOffset = 0;
-let bottomOceanScrollOffset = 0;
-let bottomOceanScrollRenderOffset = 0;
 const SCROLL_SMOOTHING = 28;
 const SKY_SCROLL_SPEED = 0.65;
 const CLOUDS_SCROLL_SPEED = 18;
@@ -187,7 +186,6 @@ const horizonObjectsPath = "public/assets/sprites/backgrounds/bg_horizon_obj.png
 const birdsPaths = ["public/assets/sprites/backgrounds/birds_sheet01.png","public/assets/sprites/backgrounds/birds_sheet02.png","public/assets/sprites/backgrounds/birds_sheet03.png"];
 const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
 const oceanScrollPath = "public/assets/sprites/backgrounds/ocean_scrollbg01.png";
-const bottomOceanScrollPath = "public/assets/sprites/backgrounds/bottom_ocean_scrollbg_01.png";
 const shipBackPath = "public/assets/sprites/backgrounds/ships/Ship_back01.png";
 const shipRailingPath = "public/assets/sprites/backgrounds/ships/ship_railing01.png";
 const sailbarPath = "public/assets/sprites/backgrounds/ships/sailbar01.png";
@@ -241,12 +239,12 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, bottomOceanScroll, waves, bottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarBack, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, waves, bottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarBack, chargeBarOrange, chargeBarRed, scoreWindow, timePause, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
       loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
-      loadSprite(oceanScrollPath), loadSprite(bottomOceanScrollPath),
+      loadSprite(oceanScrollPath),
       loadSprite(wavesPath), loadSprite(bottomWavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
       loadSprite(sailbarPath), loadSprite(sailPath),
@@ -269,7 +267,6 @@ async function startGame() {
     sunSprite = sun;
     cloudsScrollSprite = cloudsScroll;
     oceanScrollSprite = oceanScroll;
-    bottomOceanScrollSprite = bottomOceanScroll;
     wavesSprite = waves;
     bottomWavesSprite = bottomWaves;
     horizonObjectsSheet = horizonSheet;
@@ -895,10 +892,11 @@ function drawTiledBackgroundLayer(sprite, offset, y) {
 }
 
 function updateScrollingBackground(deltaSeconds) {
-  // The rear layer travels left while the foreground layer travels right.
+  // The two wave layers travel in opposite directions.
   backBottomWavesScrollOffset += 48 * deltaSeconds;
   bottomWavesScrollOffset -= 48 * deltaSeconds;
-  // Foreground waves ease slowly to their 12px lift, hold, then settle back.
+
+  // The foreground wave starts the shared bob sequence.
   if (bottomWavesBobPhase === "idle") {
     bottomWavesBobTimer -= deltaSeconds;
     if (bottomWavesBobTimer <= 0) {
@@ -907,6 +905,12 @@ function updateScrollingBackground(deltaSeconds) {
         bottomWavesBobElapsed = 0;
         bottomWavesBobDuration = 1.5;
         bottomWavesBobHoldDuration = 2 + Math.random() * 2;
+        backBottomWavesBobDelay = 1.0;
+        shipGroupBobDelay = 0.5;
+        shipGroupBobAmplitude = 3 + Math.random() * 6;
+        shipGroupBobHoldDuration = bottomWavesBobHoldDuration;
+        shipGroupBobPhase = "delayed";
+        shipGroupBobElapsed = 0;
       } else {
         bottomWavesBobTimer = 4 + Math.random() * 4;
       }
@@ -940,24 +944,21 @@ function updateScrollingBackground(deltaSeconds) {
     }
   }
 
-  // The rear wave layer has its own randomized bob cycle, independent of the foreground.
-  if (backBottomWavesBobPhase === "idle") {
-    backBottomWavesBobTimer -= deltaSeconds;
-    if (backBottomWavesBobTimer <= 0) {
-      if (Math.random() < 0.6) {
-        backBottomWavesBobPhase = "rising";
-        backBottomWavesBobElapsed = 0;
-        backBottomWavesBobDuration = 1.5;
-        backBottomWavesBobHoldDuration = 2 + Math.random() * 2;
-      } else {
-        backBottomWavesBobTimer = 4 + Math.random() * 4;
-      }
+  // Rear waves follow the foreground after a one-second delay.
+  if (backBottomWavesBobDelay >= 0) {
+    backBottomWavesBobDelay -= deltaSeconds;
+    if (backBottomWavesBobDelay <= 0) {
+      backBottomWavesBobDelay = -1;
+      backBottomWavesBobPhase = "rising";
+      backBottomWavesBobElapsed = 0;
+      backBottomWavesBobDuration = 1.5;
+      backBottomWavesBobHoldDuration = bottomWavesBobHoldDuration;
     }
-  } else if (backBottomWavesBobPhase === "rising") {
+  }
+  if (backBottomWavesBobPhase === "rising") {
     backBottomWavesBobElapsed += deltaSeconds;
     const p = Math.min(1, backBottomWavesBobElapsed / backBottomWavesBobDuration);
-    const eased = 1 - Math.pow(1 - p, 3);
-    backBottomWavesBobOffset = -12 * eased;
+    backBottomWavesBobOffset = -12 * (1 - Math.pow(1 - p, 3));
     if (p >= 1) {
       backBottomWavesBobOffset = -12;
       backBottomWavesBobPhase = "holding";
@@ -973,39 +974,52 @@ function updateScrollingBackground(deltaSeconds) {
   } else if (backBottomWavesBobPhase === "falling") {
     backBottomWavesBobElapsed += deltaSeconds;
     const p = Math.min(1, backBottomWavesBobElapsed / backBottomWavesBobDuration);
-    const eased = p * p * (3 - 2 * p);
-    backBottomWavesBobOffset = -12 * (1 - eased);
+    backBottomWavesBobOffset = -12 * (1 - p * p * (3 - 2 * p));
     if (p >= 1) {
       backBottomWavesBobOffset = 0;
       backBottomWavesBobPhase = "idle";
-      backBottomWavesBobTimer = 4 + Math.random() * 4;
     }
   }
 
-  // The ship gently shifts vertically on an independent, randomized tween.
-  if (shipGroupBobActive) {
-    shipGroupBobElapsed += deltaSeconds;
-    const p = Math.min(1, shipGroupBobElapsed / shipGroupBobDuration);
-    const eased = p * p * (3 - 2 * p);
-    shipGroupBobOffset = shipGroupBobAmplitude * Math.sin(Math.PI * eased);
-    if (p >= 1) {
-      shipGroupBobOffset = 0;
-      shipGroupBobActive = false;
-      shipGroupBobTimer = 3 + Math.random() * 2;
-    }
-  } else {
-    shipGroupBobTimer -= deltaSeconds;
-    if (shipGroupBobTimer <= 0) {
-      shipGroupBobAmplitude = (Math.random() * 2 - 1) * 9;
-      shipGroupBobDuration = 4.0 + Math.random() * 2.0;
+  // The ship follows between the wave layers, rising only and settling to baseline.
+  if (shipGroupBobDelay >= 0) {
+    shipGroupBobDelay -= deltaSeconds;
+    if (shipGroupBobDelay <= 0) {
+      shipGroupBobDelay = -1;
+      shipGroupBobPhase = "rising";
       shipGroupBobElapsed = 0;
-      shipGroupBobActive = true;
+      shipGroupBobDuration = 1.5;
     }
   }
+  if (shipGroupBobPhase === "rising") {
+    shipGroupBobElapsed += deltaSeconds;
+    const p = Math.min(1, shipGroupBobElapsed / shipGroupBobDuration);
+    shipGroupBobOffset = -shipGroupBobAmplitude * (1 - Math.pow(1 - p, 3));
+    if (p >= 1) {
+      shipGroupBobOffset = -shipGroupBobAmplitude;
+      shipGroupBobPhase = "holding";
+      shipGroupBobElapsed = 0;
+    }
+  } else if (shipGroupBobPhase === "holding") {
+    shipGroupBobElapsed += deltaSeconds;
+    if (shipGroupBobElapsed >= shipGroupBobHoldDuration) {
+      shipGroupBobPhase = "falling";
+      shipGroupBobElapsed = 0;
+      shipGroupBobDuration = 1.5;
+    }
+  } else if (shipGroupBobPhase === "falling") {
+    shipGroupBobElapsed += deltaSeconds;
+    const p = Math.min(1, shipGroupBobElapsed / shipGroupBobDuration);
+    shipGroupBobOffset = -shipGroupBobAmplitude * (1 - p * p * (3 - 2 * p));
+    if (p >= 1) {
+      shipGroupBobOffset = 0;
+      shipGroupBobPhase = "idle";
+    }
+  }
+
   if (skyScrollSprite) skyScrollOffset += SKY_SCROLL_SPEED * deltaSeconds;
   if (cloudsScrollSprite) cloudsScrollOffset += CLOUDS_SCROLL_SPEED * deltaSeconds;
   if (oceanScrollSprite) oceanScrollOffset += OCEAN_SCROLL_SPEED * deltaSeconds;
-  if (bottomOceanScrollSprite) bottomOceanScrollOffset += BOTTOM_OCEAN_SCROLL_SPEED * deltaSeconds;
   if (wavesSprite) wavesScrollOffset += WAVES_SCROLL_SPEED * deltaSeconds;
   if (sunSprite) {
     sunX -= SKY_SCROLL_SPEED * deltaSeconds;
@@ -1018,7 +1032,6 @@ function updateScrollingBackground(deltaSeconds) {
   skyScrollRenderOffset += (skyScrollOffset - skyScrollRenderOffset) * blend;
   cloudsScrollRenderOffset += (cloudsScrollOffset - cloudsScrollRenderOffset) * blend;
   oceanScrollRenderOffset += (oceanScrollOffset - oceanScrollRenderOffset) * blend;
-  bottomOceanScrollRenderOffset += (bottomOceanScrollOffset - bottomOceanScrollRenderOffset) * blend;
   wavesScrollRenderOffset += (wavesScrollOffset - wavesScrollRenderOffset) * blend;
 
   updateHorizonObjects(deltaSeconds);
@@ -1164,10 +1177,6 @@ function drawScrollingBackground() {
     const height = oceanScrollSprite.naturalHeight * SPRITE_SCALE;
     drawTiledBackgroundLayer(oceanScrollSprite, Math.round(oceanScrollRenderOffset), canvas.height - height);
   }
-  if (bottomOceanScrollSprite) {
-    const height = bottomOceanScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(bottomOceanScrollSprite, Math.round(bottomOceanScrollRenderOffset), canvas.height + 48 - height);
-  }
   if (wavesSprite) {
     const width = wavesSprite.naturalWidth * SPRITE_SCALE;
     const height = wavesSprite.naturalHeight * SPRITE_SCALE;
@@ -1203,7 +1212,7 @@ function drawBottomWavesBackground() {
   const h = bottomWavesSprite.naturalHeight * SPRITE_SCALE;
   const offset = ((backBottomWavesScrollOffset % w) + w) % w;
   const firstX = -Math.round(offset);
-  const y = canvas.height - 27 - h + 78 - 12 + backBottomWavesBobOffset;
+  const y = canvas.height - 27 - h + 78 - 21 + backBottomWavesBobOffset;
   for (let x = firstX; x < canvas.width; x += w) {
     ctx.drawImage(bottomWavesSprite, x, y, w, h);
   }
@@ -2371,7 +2380,7 @@ function resetRunState() {
   initializeHorizonObjects();
   bottomWavesScrollOffset = 0;
   backBottomWavesScrollOffset = 0;
-  backBottomWavesBobTimer = 2 + Math.random() * 5;
+  backBottomWavesBobDelay = -1;
   backBottomWavesBobPhase = "idle";
   backBottomWavesBobElapsed = 0;
   backBottomWavesBobDuration = 0;
@@ -2383,10 +2392,12 @@ function resetRunState() {
   bottomWavesBobDuration = 0;
   bottomWavesBobHoldDuration = 0;
   bottomWavesBobOffset = 0;
-  shipGroupBobTimer = 3 + Math.random() * 2;
+  shipGroupBobDelay = -1;
+  shipGroupBobPhase = "idle";
   shipGroupBobElapsed = 0;
   shipGroupBobDuration = 0;
   shipGroupBobAmplitude = 0;
+  shipGroupBobHoldDuration = 0;
   shipGroupBobActive = false;
   shipGroupBobOffset = 0;
   initializeBirds();
