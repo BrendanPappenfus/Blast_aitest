@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = false;
 const gameShell = document.querySelector(".game-shell");
 let largeDisplayMode = false;
 
-const VERSION = "0.3.64";
+const VERSION = "0.3.65";
 const SPRITE_SCALE = 3;
 const player = {
   x: 99,
@@ -259,7 +259,7 @@ async function startGame() {
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
-      loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
+      loadSprite(skyScrollPath), loadSprite(sunPath),
       ...cloudsScrollPaths.map(loadSprite),
       loadSprite(oceanScrollPath),
       loadSprite(wavesPath), loadSprite(backBottomWavesPath), loadSprite(frontBottomWavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
@@ -1137,7 +1137,7 @@ function updateScrollingBackground(deltaSeconds) {
   }
 
   if (skyScrollSprite) skyScrollOffset -= SKY_SCROLL_SPEED * deltaSeconds;
-  if (cloudsScrollSprite) cloudsScrollOffset -= CLOUDS_SCROLL_SPEED * deltaSeconds;
+  if (cloudsScrollSprites.length) cloudsScrollOffset -= CLOUDS_SCROLL_SPEED * deltaSeconds;
   if (oceanScrollSprite) oceanScrollOffset -= OCEAN_SCROLL_SPEED * deltaSeconds;
   if (wavesSprite) wavesScrollOffset -= WAVES_SCROLL_SPEED * deltaSeconds;
   if (sunSprite) {
