@@ -42,6 +42,7 @@ const TARGETS = [
 let score = 0;
 let timeRemaining = ROUND_DURATION_SECONDS;
 let scoreTowardUpgrade = 0;
+let currentUpgradeRequirement = POINTS_PER_UPGRADE;
 let gamePaused = false;
 let gameOver = false;
 let gameStarted = false;
@@ -105,13 +106,14 @@ let shipGroupBobOffset = 0;
 let horizonObjectsSheet = null;
 let horizonObjects = [];
 let horizonGroupOffset = 0;
-let horizonSpawnTimer = 15;
+let horizonSpawnTimer = 15 + Math.random() * 10;
 let birdsSheets = [];
 let birds = [];
 let birdsSpawnTimer = 8;
 let sailSwayTime = 0;
 let sunX = 327;
-let cloudsScrollSprite = null;
+let cloudsScrollSprites = [];
+let cloudsCycleStartIndex = 0;
 let oceanScrollSprite = null;
 let shipBackSprite = null;
 let shipRailingSprite = null;
@@ -198,7 +200,7 @@ const seafoamPath = "public/assets/sprites/projectiles/seafoam_proj01.png";
 const endlessTimerTextPath = "public/assets/sprites/UI/endless_timertext.png";
 const horizonObjectsPath = "public/assets/sprites/backgrounds/bg_horizon_obj.png";
 const birdsPaths = ["public/assets/sprites/backgrounds/birds_sheet01.png","public/assets/sprites/backgrounds/birds_sheet02.png","public/assets/sprites/backgrounds/birds_sheet03.png"];
-const cloudsScrollPath = "public/assets/sprites/backgrounds/clouds_scrollbg01.png";
+const cloudsScrollPaths = [1, 2, 3].map((n) => `public/assets/sprites/backgrounds/clouds_scrollbg0${n}.png`);
 const oceanScrollPath = "public/assets/sprites/backgrounds/ocean_scrollbg01.png";
 const shipBackPath = "public/assets/sprites/backgrounds/ships/Ship_back01.png";
 const shipRailingPath = "public/assets/sprites/backgrounds/ships/ship_railing01.png";
@@ -253,11 +255,12 @@ const bouncyballPaths = [
 
 async function startGame() {
   try {
-    const [barrel, base, laserSight, skyScroll, sun, cloudsScroll, oceanScroll, waves, backBottomWaves, frontBottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, shipWaveDrag, smallSplash, mediumSplash, largeSplash, seafoam, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarBack, chargeBarOrange, chargeBarRed, scoreWindow, timePause, endlessTimerText, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
+    const [barrel, base, laserSight, skyScroll, sun, cloudScroll1, cloudScroll2, cloudScroll3, oceanScroll, waves, backBottomWaves, frontBottomWaves, horizonSheet, birdSheet1, birdSheet2, birdSheet3, shipBack, shipRailing, sailbar, sail, shipWaveDrag, smallSplash, mediumSplash, largeSplash, seafoam, fuse, ember, shrapnel, smoke, explosion1, explosion2, comboFont, timeScoreFont, expBar, nextChargeWindow, chargeBarBack, chargeBarOrange, chargeBarRed, scoreWindow, timePause, endlessTimerText, upgradePanels, upgradeTextArt, upgradeIcons, upgradeDoodle, upgradeSelectText, upgradeSmalltypeIcons, upgradeSignConfirm, upgradeMap, upgradeCoinsSheet, ...loadedSprites] = await Promise.all([
       loadSprite(barrelPath),
       loadSprite(basePath),
       loadSprite(laserSightPath),
       loadSprite(skyScrollPath), loadSprite(sunPath), loadSprite(cloudsScrollPath),
+      ...cloudsScrollPaths.map(loadSprite),
       loadSprite(oceanScrollPath),
       loadSprite(wavesPath), loadSprite(backBottomWavesPath), loadSprite(frontBottomWavesPath), loadSprite(horizonObjectsPath), ...birdsPaths.map(loadSprite),
       loadSprite(shipBackPath), loadSprite(shipRailingPath),
@@ -281,7 +284,7 @@ async function startGame() {
     laserSightSprite = laserSight;
     skyScrollSprite = skyScroll;
     sunSprite = sun;
-    cloudsScrollSprite = cloudsScroll;
+    cloudsScrollSprites = [cloudScroll1, cloudScroll2, cloudScroll3];
     oceanScrollSprite = oceanScroll;
     wavesSprite = waves;
     backBottomWavesSprite = backBottomWaves;
@@ -973,18 +976,27 @@ function spawnTarget(time, targetSprites) {
   });
 }
 
-const HORIZON_OBJECT_DEFINITIONS = [
-  { number: 1, sourceX: 0, width: 16 },
-  { number: 2, sourceX: 22, width: 9 },
-  { number: 3, sourceX: 37, width: 8 },
-  { number: 4, sourceX: 51, width: 5 },
-  { number: 5, sourceX: 62, width: 54 },
-  { number: 6, sourceX: 122, width: 14 },
-  { number: 7, sourceX: 142, width: 11 },
-  { number: 8, sourceX: 159, width: 20 },
-  { number: 9, sourceX: 185, width: 17 },
-  { number: 10, sourceX: 208, width: 7 },
-];
+const HORIZON_OBJECT_COUNT = 25;
+const HORIZON_OBJECT_DEFINITIONS = Array.from({ length: HORIZON_OBJECT_COUNT }, (_, index) => ({
+  number: index + 1,
+}));
+
+function drawCyclingCloudLayers() {
+  if (!cloudsScrollSprites.length) return;
+  const reference = cloudsScrollSprites[0];
+  const tileWidth = reference.naturalWidth * SPRITE_SCALE;
+  const tileHeight = reference.naturalHeight * SPRITE_SCALE;
+  if (!tileWidth || !tileHeight) return;
+  const offset = cloudsScrollOffset;
+  const firstTile = Math.floor(-offset / tileWidth) - 1;
+  const lastTile = Math.ceil((canvas.width - offset) / tileWidth) + 1;
+  for (let tile = firstTile; tile <= lastTile; tile++) {
+    const spriteIndex = ((cloudsCycleStartIndex + tile) % cloudsScrollSprites.length + cloudsScrollSprites.length) % cloudsScrollSprites.length;
+    const sprite = cloudsScrollSprites[spriteIndex];
+    ctx.drawImage(sprite, Math.round(tile * tileWidth + offset),
+      canvas.height - 189 - tileHeight, tileWidth, tileHeight);
+  }
+}
 
 function drawTiledBackgroundLayer(sprite, offset, y) {
   if (!sprite) return;
@@ -1150,18 +1162,19 @@ function createHorizonObject(number, x) {
   return {
     number,
     x,
-    width: definition.width * SPRITE_SCALE,
-    height: horizonObjectsSheet.naturalHeight * SPRITE_SCALE,
+    width: horizonObjectsSheet.naturalWidth * SPRITE_SCALE,
+    height: (horizonObjectsSheet.naturalHeight / HORIZON_OBJECT_COUNT) * SPRITE_SCALE,
   };
 }
 
 function initializeHorizonObjects() {
+  horizonSpawnTimer = 15 + Math.random() * 10;
   horizonObjects = [];
   horizonGroupOffset = 0;
   const count = 2 + Math.floor(Math.random() * 4);
   const slotWidth = canvas.width / count;
   for (let i = 0; i < count; i++) {
-    const number = 1 + Math.floor(Math.random() * HORIZON_OBJECT_DEFINITIONS.length);
+    const number = 1 + Math.floor(Math.random() * HORIZON_OBJECT_COUNT);
     const object = createHorizonObject(number, 0);
     const slotLeft = i * slotWidth + 6;
     const slotRight = (i + 1) * slotWidth - object.width - 6;
@@ -1171,7 +1184,7 @@ function initializeHorizonObjects() {
     horizonObjects.push(object);
   }
   horizonObjects.sort((a, b) => a.x - b.x);
-  horizonSpawnTimer = 13 + Math.random() * 4;
+  horizonSpawnTimer = 15 + Math.random() * 10;
 }
 
 function updateHorizonObjects(deltaSeconds) {
@@ -1183,8 +1196,8 @@ function updateHorizonObjects(deltaSeconds) {
 
   horizonSpawnTimer -= deltaSeconds;
   if (horizonSpawnTimer <= 0) {
-    const roll = 1 + Math.floor(Math.random() * 15);
-    if (roll <= 10 && horizonObjectsSheet) {
+    const roll = 1 + Math.floor(Math.random() * 35);
+    if (roll <= 25 && horizonObjectsSheet) {
       const object = createHorizonObject(roll, 0);
       object.x = Math.round(-object.width + horizonGroupOffset);
       horizonObjects.push(object);
@@ -1195,12 +1208,12 @@ function updateHorizonObjects(deltaSeconds) {
 
 function drawHorizonObjects(oceanTopY) {
   if (!horizonObjectsSheet) return;
-  const spriteHeight = horizonObjectsSheet.naturalHeight;
+  const spriteHeight = horizonObjectsSheet.naturalHeight / HORIZON_OBJECT_COUNT;
   for (const object of horizonObjects) {
     const definition = HORIZON_OBJECT_DEFINITIONS[object.number - 1];
     ctx.drawImage(
       horizonObjectsSheet,
-      definition.sourceX, 0, definition.width, spriteHeight,
+      0, (object.number - 1) * spriteHeight, horizonObjectsSheet.naturalWidth, spriteHeight,
       Math.round(object.x - horizonGroupOffset), oceanTopY - object.height,
       object.width, object.height
     );
@@ -1274,10 +1287,7 @@ function drawScrollingBackground() {
     ctx.restore();
   }
   drawBirds();
-  if (cloudsScrollSprite) {
-    const height = cloudsScrollSprite.naturalHeight * SPRITE_SCALE;
-    drawTiledBackgroundLayer(cloudsScrollSprite, cloudsScrollRenderOffset, canvas.height - 189 - height);
-  }
+  drawCyclingCloudLayers();
   // Preserve crisp pixel edges on all water and horizon artwork.
   ctx.imageSmoothingEnabled = false;
   if (oceanScrollSprite) {
@@ -1691,9 +1701,10 @@ function formatTime(seconds) {
 function awardPoints(points) {
   score += points;
   scoreTowardUpgrade += points;
-  while (scoreTowardUpgrade >= POINTS_PER_UPGRADE) {
-    scoreTowardUpgrade -= POINTS_PER_UPGRADE;
+  while (scoreTowardUpgrade >= currentUpgradeRequirement) {
+    scoreTowardUpgrade -= currentUpgradeRequirement;
     pendingUpgradePicks++;
+    currentUpgradeRequirement = Math.ceil(currentUpgradeRequirement * 1.075);
   }
   if (!gamePaused && pendingUpgradePicks > 0) showUpgradeChoices();
 }
@@ -2186,6 +2197,7 @@ function openPauseMenu() {
 
 function beginRun(isEndless) {
   resetRunState();
+  cloudsCycleStartIndex = Math.floor(Math.random() * 3);
   endlessMode = isEndless;
   gameStarted = true;
 }
@@ -2470,6 +2482,7 @@ function resetRunState() {
   score = 0;
   timeRemaining = ROUND_DURATION_SECONDS;
   scoreTowardUpgrade = 0;
+  currentUpgradeRequirement = POINTS_PER_UPGRADE;
   gamePaused = false;
   pauseMenuOpen = false;
   gameOver = false;
