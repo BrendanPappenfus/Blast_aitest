@@ -1202,7 +1202,7 @@ function updateHorizonObjects(deltaSeconds) {
       object.x = Math.round(-object.width + horizonGroupOffset);
       horizonObjects.push(object);
     }
-    horizonSpawnTimer = 13 + Math.random() * 4;
+    horizonSpawnTimer = 15 + Math.random() * 10;
   }
 }
 
@@ -1802,7 +1802,7 @@ function handleUpgradeChoice(point) {
 }
 
 function drawTopProgressBar() {
-  const progress = Math.max(0, Math.min(1, scoreTowardUpgrade / POINTS_PER_UPGRADE));
+  const progress = Math.max(0, Math.min(1, scoreTowardUpgrade / currentUpgradeRequirement));
   if (!expBarSprite) return;
   const width = canvas.width;
   ctx.imageSmoothingEnabled = false;
